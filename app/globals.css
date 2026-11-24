@@ -1,0 +1,68 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Bebas Neue', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', sans-serif;
+    --font-jp: 'Noto Sans JP', sans-serif;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.05em;
+}
+
+.font-sans {
+  font-family: var(--font-sans);
+}
+
+.font-jp {
+  font-family: var(--font-jp);
+}
+
+/* Manga Halftone Screen Pattern */
+.bg-halftone {
+  background-image: radial-gradient(circle, currentColor 1px, transparent 1.5px);
+  background-size: 8px 8px;
+}
+
+.bg-halftone-dense {
+  background-image: radial-gradient(circle, currentColor 1.2px, transparent 1.5px);
+  background-size: 5px 5px;
+}
+
+/* Manga Speed Lines Background */
+.bg-speed-lines {
+  background: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 10px,
+    rgba(242, 106, 33, 0.03) 10px,
+    rgba(242, 106, 33, 0.03) 20px
+  );
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #101010;
+}
+::-webkit-scrollbar-thumb {
+  background: #F26A21;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #d55512;
+}

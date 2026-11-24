@@ -1,0 +1,6 @@
+{
+  "name": "Haikyuu!! — The Flight of the Crows",
+  "description": "An immersive cinematic anime and manga-inspired interactive fan experience dedicated to Haikyuu!!",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
