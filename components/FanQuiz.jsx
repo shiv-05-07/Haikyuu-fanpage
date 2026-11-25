@@ -15,7 +15,7 @@ export default function FanQuiz() {
   const question = QUIZ_QUESTIONS[currentIndex];
 
   const handleSelect = (idx) => {
-    if (selectedOption !== null) return; // already answered
+    if (selectedOption !== null) return;
     setSelectedOption(idx);
     setShowExplanation(true);
     if (idx === question.correct) {
@@ -49,20 +49,21 @@ export default function FanQuiz() {
         
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto mb-16">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F26A21]/10 border border-[#F26A21]/30 text-[#F26A21] text-xs font-bold uppercase tracking-widest mb-4">
-            <Trophy className="w-3.5 h-3.5" />
-            <span>Fan Quiz Challenge</span>
+          <div className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#F26A21] mb-4">
+            <span>Knowledge</span>
+            <span aria-hidden="true">·</span>
+            <span>Interactive Trivia</span>
           </div>
           <h2 className="font-display text-5xl sm:text-7xl tracking-tight text-neutral-900 dark:text-neutral-50 mb-4">
             HOW WELL DO YOU KNOW <span className="text-[#F26A21]">HAIKYUU!!</span>
           </h2>
-          <p className="text-neutral-700 dark:text-neutral-300 text-base sm:text-lg">
+          <p className="text-neutral-700 dark:text-neutral-300 text-base sm:text-lg font-normal">
             Test your knowledge across 10 challenging questions covering characters, matches, schools, and iconic moments.
           </p>
         </div>
 
         {/* Quiz Container */}
-        <div className="rounded-3xl bg-white dark:bg-neutral-900 border-2 border-neutral-900 dark:border-neutral-800 shadow-[8px_8px_0px_0px_#101010] dark:shadow-[8px_8px_0px_0px_#F26A21] p-8 sm:p-12 relative overflow-hidden">
+        <div className="rounded-lg bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 shadow-xl p-8 sm:p-12 relative overflow-hidden">
           
           {!isFinished ? (
             <div>
@@ -71,7 +72,7 @@ export default function FanQuiz() {
                 <span>Question {currentIndex + 1} of {QUIZ_QUESTIONS.length}</span>
                 <span className="text-[#F26A21]">Score: {score}</span>
               </div>
-              <div className="w-full bg-neutral-200 dark:bg-neutral-800 h-2 rounded-full mb-8 overflow-hidden">
+              <div className="w-full bg-neutral-200 dark:bg-neutral-800 h-1.5 rounded-full mb-8 overflow-hidden">
                 <div
                   className="bg-[#F26A21] h-full transition-all duration-300"
                   style={{ width: `${((currentIndex + 1) / QUIZ_QUESTIONS.length) * 100}%` }}
@@ -86,12 +87,12 @@ export default function FanQuiz() {
               {/* Options */}
               <div className="grid grid-cols-1 gap-4 mb-8">
                 {question.options.map((option, idx) => {
-                  let btnStyle = "bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 border-neutral-300 dark:border-neutral-700 hover:border-[#F26A21]";
+                  let btnStyle = "bg-neutral-50 dark:bg-neutral-800/60 text-neutral-800 dark:text-neutral-200 border-neutral-300 dark:border-neutral-700 hover:border-[#F26A21]";
                   if (selectedOption !== null) {
                     if (idx === question.correct) {
-                      btnStyle = "bg-emerald-500/20 border-emerald-500 text-emerald-900 dark:text-emerald-200 font-bold";
+                      btnStyle = "bg-emerald-500/15 border-emerald-500 text-emerald-900 dark:text-emerald-200 font-bold";
                     } else if (idx === selectedOption) {
-                      btnStyle = "bg-red-500/20 border-red-500 text-red-900 dark:text-red-200";
+                      btnStyle = "bg-red-500/15 border-red-500 text-red-900 dark:text-red-200";
                     }
                   }
 
@@ -100,7 +101,7 @@ export default function FanQuiz() {
                       key={idx}
                       onClick={() => handleSelect(idx)}
                       disabled={selectedOption !== null}
-                      className={`w-full text-left p-5 rounded-2xl border-2 transition-all text-base sm:text-lg flex items-center justify-between ${btnStyle}`}
+                      className={`w-full text-left p-4 sm:p-5 rounded border transition-all text-base sm:text-lg flex items-center justify-between ${btnStyle}`}
                     >
                       <span>{option}</span>
                       {selectedOption !== null && idx === question.correct && (
@@ -119,14 +120,14 @@ export default function FanQuiz() {
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="p-6 rounded-2xl bg-[#F26A21]/10 border border-[#F26A21]/30 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                  className="p-6 rounded bg-[#F26A21]/10 border border-[#F26A21]/30 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
                 >
                   <p className="text-sm text-neutral-800 dark:text-neutral-200 font-medium">
                     {question.explanation}
                   </p>
                   <button
                     onClick={handleNext}
-                    className="px-6 py-3 bg-[#F26A21] hover:bg-[#d55512] text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-colors whitespace-nowrap shadow-md shadow-[#F26A21]/20"
+                    className="px-6 py-2.5 bg-[#F26A21] hover:bg-[#d55512] text-white text-xs font-bold uppercase tracking-wider rounded transition-colors whitespace-nowrap shadow-sm"
                   >
                     {currentIndex + 1 < QUIZ_QUESTIONS.length ? 'Next Question' : 'View Results'}
                   </button>
@@ -136,18 +137,18 @@ export default function FanQuiz() {
           ) : (
             /* Results Screen */
             <div className="text-center py-8">
-              <div className="w-20 h-20 bg-[#F26A21]/20 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Trophy className="w-10 h-10 text-[#F26A21]" />
+              <div className="w-16 h-16 bg-[#F26A21]/20 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Trophy className="w-8 h-8 text-[#F26A21]" />
               </div>
-              <h3 className="font-display text-5xl text-neutral-900 dark:text-neutral-50 mb-2">
-                CHALLENGE COMPLETED!
+              <h3 className="font-display text-4xl sm:text-5xl text-neutral-900 dark:text-neutral-50 mb-2">
+                CHALLENGE COMPLETED
               </h3>
-              <p className="text-neutral-600 dark:text-neutral-400 text-lg mb-6">
+              <p className="text-neutral-600 dark:text-neutral-400 text-lg mb-6 font-normal">
                 You scored <span className="font-display text-3xl text-[#F26A21]">{score}</span> out of {QUIZ_QUESTIONS.length}
               </p>
 
-              <div className="p-6 rounded-2xl bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 max-w-lg mx-auto mb-8">
-                <p className="text-base font-semibold text-neutral-800 dark:text-neutral-200">
+              <div className="p-6 rounded bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 max-w-lg mx-auto mb-8">
+                <p className="text-sm sm:text-base font-semibold text-neutral-800 dark:text-neutral-200">
                   {score === 10
                     ? 'Absolute Grand Champion! You know Haikyuu!! inside and out. The court is yours!'
                     : score >= 7
@@ -158,7 +159,7 @@ export default function FanQuiz() {
 
               <button
                 onClick={handleRestart}
-                className="px-8 py-4 bg-[#F26A21] hover:bg-[#d55512] text-white text-sm font-bold uppercase tracking-wider rounded-xl shadow-xl shadow-[#F26A21]/30 transition-all inline-flex items-center gap-2"
+                className="px-8 py-3 bg-[#F26A21] hover:bg-[#d55512] text-white text-xs font-bold uppercase tracking-wider rounded shadow transition-all inline-flex items-center gap-2"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>Restart Challenge</span>

@@ -10,7 +10,7 @@ export const CHARACTERS = [
     ability: 'Freak Quick Attack & Extraterrestrial Jumping Ability',
     description: 'Inspired by the "Little Giant" he saw on television, Hinata possesses phenomenal leaping power and boundless stamina. Despite his short stature, he soars above tall blockers alongside Kageyama.',
     quote: 'Even if I’m not tall, I can jump!',
-    image: '/images/haikyuu/hinata-jump.jpg',
+    image: '/images/haikyuu/characters/characters-hinata_4a4618b2.jpg',
     stats: { power: 3, jump: 5, stamina: 5, technique: 2, speed: 5, intelligence: 2 }
   },
   {
@@ -24,7 +24,7 @@ export const CHARACTERS = [
     ability: 'Absolute Precision Set & Tactical Court Vision',
     description: 'A genius setter once burdened by his autocratic nickname. Through Karasuno and Hinata, he learned to trust his spikers and became the beating heart of the team’s offense.',
     quote: 'The ball will be wherever you want it to be.',
-    image: '/images/haikyuu/hero-volleyball.jpg',
+    image: '/images/haikyuu/characters/characters-kageyama_7598bcac.jpg',
     stats: { power: 4, jump: 4, stamina: 4, technique: 5, speed: 4, intelligence: 5 }
   },
   {
@@ -38,7 +38,7 @@ export const CHARACTERS = [
     ability: 'Impenetrable Reception & Unshakable Leadership',
     description: 'The rock of Karasuno. Daichi keeps the hotheads in check, stabilizes team morale with fierce defensive receives, and holds the team together through every storm.',
     quote: 'As long as I’m here, you guys are invincible!',
-    image: '/images/haikyuu/karasuno-team.jpg',
+    image: '/images/haikyuu/characters/characters-daichi_2b2238dd.jpg',
     stats: { power: 4, jump: 3, stamina: 4, technique: 4, speed: 3, intelligence: 4 }
   },
   {
@@ -52,7 +52,7 @@ export const CHARACTERS = [
     ability: 'Tactical Double-Setter Plays & Morale Booster',
     description: 'A gentle and perceptive vice-captain who understands every player’s psychological state. His court entries bring tactical pivots and a surge of cooperative energy.',
     quote: 'Let’s connect this one last ball!',
-    image: null,
+    image: '/images/haikyuu/characters/characters-sugawara_eb01595e.jpg',
     stats: { power: 2, jump: 3, stamina: 3, technique: 4, speed: 3, intelligence: 5 }
   },
   {
@@ -66,7 +66,7 @@ export const CHARACTERS = [
     ability: 'Power Spiking through Three-Man Blocks',
     description: 'Karasuno’s official ace with the physique of a viking and the gentle soul of an artist. Once he overcomes his inner doubts, his spikes pierce through any opponent.',
     quote: 'I have my reliable teammates behind me!',
-    image: '/images/haikyuu/dumpster-battle.jpg',
+    image: '/images/haikyuu/characters/characters-asahi_23cff25d.jpg',
     stats: { power: 5, jump: 4, stamina: 3, technique: 3, speed: 3, intelligence: 3 }
   },
   {
@@ -80,7 +80,7 @@ export const CHARACTERS = [
     ability: 'Rolling Thunder Receive & Foot Save Mastery',
     description: 'Fearless, electrifying, and fiercely protective of his team. Nishinoya treats every loose ball as a live mission, keeping the ball alive with unmatched defensive reflexes.',
     quote: 'Leave the reception to me. You guys focus entirely on scoring!',
-    image: null,
+    image: '/images/haikyuu/characters/characters-nishinoya_5da45fbf.jpg',
     stats: { power: 2, jump: 4, stamina: 5, technique: 4, speed: 5, intelligence: 4 }
   },
   {
@@ -94,7 +94,7 @@ export const CHARACTERS = [
     ability: 'Cross-Shot Spikes Under Extreme Pressure',
     description: 'Loud, aggressive, and fiercely loyal. Tanaka never backs down from a mental duel and delivers clutch line shots when Karasuno needs grit the most.',
     quote: 'Keep your heads high! Volleyball is a sport where you’re always looking up!',
-    image: null,
+    image: '/images/haikyuu/characters/characters-tanaka_1a0587e7.jpg',
     stats: { power: 4, jump: 4, stamina: 4, technique: 3, speed: 4, intelligence: 3 }
   },
   {
@@ -108,7 +108,7 @@ export const CHARACTERS = [
     ability: 'Analytical Blocking & Tactical Ball Touch',
     description: 'Tall, analytical, and sardonic. Tsukishima uses cold calculation and spatial reading to shut down opposing monster spikers with surgical precision.',
     quote: 'It’s just club activities. Why get so worked up?',
-    image: null,
+    image: '/images/haikyuu/characters/characters-tsukishima_d7fea636.jpg',
     stats: { power: 3, jump: 4, stamina: 3, technique: 4, speed: 3, intelligence: 5 }
   },
   {
@@ -122,7 +122,7 @@ export const CHARACTERS = [
     ability: 'Floating Jump Serve',
     description: 'Initially lacking confidence compared to his peers, Yamaguchi trained relentlessly to master the floating serve, transforming into Karasuno’s dependable secret weapon.',
     quote: 'One point! I’ll score this point with my serve!',
-    image: null,
+    image: '/images/haikyuu/characters/characters-yamaguchi_17823d3c.jpg',
     stats: { power: 2, jump: 3, stamina: 3, technique: 3, speed: 3, intelligence: 3 }
   },
   {
@@ -136,7 +136,7 @@ export const CHARACTERS = [
     ability: 'Personalized Blocking Formations & Read Blocks',
     description: 'The cunning captain of Nekoma High. Known as the "conductor" of the blood-pact rivalry, Kuroo excels at psychological warfare and impenetrable defensive walls.',
     quote: 'We are the body and blood. Smooth running and circulating oxygen.',
-    image: null,
+    image: '/images/haikyuu/characters/characters-kuroo_dd3e5883.jpg',
     stats: { power: 4, jump: 4, stamina: 4, technique: 5, speed: 4, intelligence: 5 }
   }
 ];
@@ -150,7 +150,7 @@ export const RIVALRIES = [
     description: 'The legendary matchup between two perennial rivals who could never meet on the national stage in official tournament play until Spring High Nationals. Rooted in their coaches’ enduring bond.',
     keyMoment: 'The epic rally at Nationals where Hinata and Kenma exchanged breathless smiles, realizing volleyball was more fun than they ever imagined.',
     colorTheme: 'from-[#F26A21] to-[#D92B2B]',
-    image: '/images/haikyuu/dumpster-battle.jpg'
+    image: '/images/haikyuu/rivalries/rivalries-karasuno-vs-nekoma_9a309dd0.jpg'
   },
   {
     id: 'aobajohsai',
@@ -160,7 +160,7 @@ export const RIVALRIES = [
     description: 'Led by the Grand King Tooru Oikawa, Seijoh represents refined teamwork, complete spatial awareness, and devastatingly lethal jump serves that tested Karasuno’s resilience.',
     keyMoment: 'The heart-stopping Interhigh and Spring High prefecture qualifiers where Karasuno finally broke Seijoh’s defensive wall in grueling three-set thrillers.',
     colorTheme: 'from-[#1E3A8A] to-[#3B82F6]',
-    image: '/images/haikyuu/hero-volleyball.jpg'
+    image: '/images/haikyuu/rivalries/rivalries-karasuno-vs-aobajosai_58cc2287.jpg'
   },
   {
     id: 'shiratorizawa',
@@ -170,7 +170,7 @@ export const RIVALRIES = [
     description: 'A clash of philosophies: Ushijima’s brute left-handed powerhouse spikes representing absolute individual might versus Karasuno’s interconnected swarm of unpredictable crows.',
     keyMoment: 'Tsukishima’s brilliant read block shutting down Ushijima in the fifth set, paving the way for Karasuno’s historic triumph to reach Nationals.',
     colorTheme: 'from-[#7C3AED] to-[#4F46E5]',
-    image: '/images/haikyuu/karasuno-team.jpg'
+    image: '/images/haikyuu/rivalries/rivalries-karasuno-vs-shiratorizawa_5e77a6d4.jpg'
   },
   {
     id: 'inarizaki',
@@ -180,7 +180,7 @@ export const RIVALRIES = [
     description: 'Facing the powerhouse school featuring the Atsumu and Osamu Miya twin quick attack and relentless crowd pressure during the second round of Nationals.',
     keyMoment: 'Hinata successfully executing a flying mid-air receive, turning defense into immediate offense and stunning the national giants.',
     colorTheme: 'from-[#0F172A] to-[#B45309]',
-    image: '/images/haikyuu/gallery-action.jpg'
+    image: '/images/haikyuu/rivalries/rivalries-karasuno-vs-inarizaki_71b39c5d.jpg'
   }
 ];
 
@@ -190,94 +190,94 @@ export const TIMELINE = [
     title: 'The Spark of Flight',
     date: 'Junior High School Era',
     description: 'Shoyo Hinata catches a glimpse of a tiny volleyball player soaring through the television screen—dubbed the "Little Giant"—igniting an unquenchable passion for the game.',
-    image: '/images/haikyuu/hinata-jump.jpg'
+    image: '/images/haikyuu/timeline/timeline-01-inspiration_2c60b0db.jpg'
   },
   {
     phase: 'Chapter 2',
     title: 'The King of the Court Clash',
     date: 'Junior High Prefectural Tournament',
     description: 'Playing with a makeshift team of friends, Hinata faces genius setter Tobio Kageyama. Despite a crushing defeat, Hinata vows to surpass Kageyama on the court.',
-    image: '/images/haikyuu/hero-volleyball.jpg'
+    image: '/images/haikyuu/timeline/timeline-02-first-rivalry_348fc837.jpg'
   },
   {
     phase: 'Chapter 3',
     title: 'Landing at Karasuno High',
     date: 'Spring Term Admission',
     description: 'Hinata enrolls at Karasuno High, eager to join the volleyball club. To his absolute shock, Tobio Kageyama stands in the very same club gym.',
-    image: '/images/haikyuu/karasuno-team.jpg'
+    image: '/images/haikyuu/timeline/timeline-03-karasuno-join_e388bfc5.jpg'
   },
   {
     phase: 'Chapter 4',
     title: 'The Birth of the Freak Quick',
     date: 'Internal Practice Match',
     description: 'Initially at odds, Hinata and Kageyama forge an unprecedented symbiotic trust. Kageyama harnesses Hinata’s explosive jump with pinpoint blind sets, creating the legendary Freak Quick.',
-    image: '/images/haikyuu/gallery-action.jpg'
+    image: '/images/haikyuu/timeline/timeline-04-training-camp_6950c7be.jpg'
   },
   {
     phase: 'Chapter 5',
     title: 'The Fallen Crows Re-Soar',
     date: 'Interhigh Preliminaries',
     description: 'Veterans Daichi, Sugawara, and Asahi reunite on the court alongside fierce newcomers Nishinoya, Tanaka, and Tsukishima, breathing new life into the legendary Karasuno name.',
-    image: '/images/haikyuu/karasuno-team.jpg'
+    image: '/images/haikyuu/timeline/timeline-05-interhigh_d76c339a.jpg'
   },
   {
     phase: 'Chapter 6',
-    title: 'Tokyo Training Camp & Nekoma Reunion',
-    date: 'Summer Vacation',
-    description: 'Karasuno travels to Tokyo for intensive practice matches against Nekoma, Fukurōdani, and other powerhouses, forging crucial evolution in spikes, receives, and mental fortitude.',
-    image: '/images/haikyuu/dumpster-battle.jpg'
-  },
-  {
-    phase: 'Chapter 7',
     title: 'Conquering Shiratorizawa',
     date: 'Spring High Representative Finals',
     description: 'In an epic five-set war against prefectural titans Shiratorizawa, Karasuno triumphs through collective grit, securing their long-awaited ticket to Nationals.',
-    image: '/images/haikyuu/hero-volleyball.jpg'
+    image: '/images/haikyuu/timeline/timeline-06-shiratorizawa_e1aedc24.jpg'
   },
   {
-    phase: 'Chapter 8',
+    phase: 'Chapter 7',
     title: 'The National Stage & The Dumpster Battle',
     date: 'All-Japan Volleyball Tournament',
     description: 'Karasuno battles through elite national opponents, culminating in the historic Dumpster Battle against Nekoma High at Tokyo Metropolitan Gymnasium.',
-    image: '/images/haikyuu/dumpster-battle.jpg'
+    image: '/images/haikyuu/timeline/timeline-07-dumpster-battle_3790c4aa.jpg'
   }
 ];
 
 export const GALLERY_ITEMS = [
   {
     id: 1,
-    title: 'The Freak Quick in Motion',
-    category: 'Action',
-    image: '/images/haikyuu/hero-volleyball.jpg',
-    description: 'Hinata and Kageyama executing their legendary eyes-closed synchronized quick attack against blockers.'
-  },
-  {
-    id: 2,
-    title: 'The Dumpster Battle Climax',
-    category: 'Rivalry',
-    image: '/images/haikyuu/dumpster-battle.jpg',
-    description: 'Karasuno and Nekoma fighting tooth and nail at the net in front of a roaring crowd.'
-  },
-  {
-    id: 3,
-    title: 'Karasuno Victory Celebration',
+    title: 'Team Celebration',
     category: 'Team',
-    image: '/images/haikyuu/karasuno-team.jpg',
+    image: '/images/haikyuu/gallery/gallery-team-celebration_c6abce46.jpg',
     description: 'The shared joy of teamwork, sweat, and triumph after a grueling match.'
   },
   {
+    id: 2,
+    title: 'Fly High',
+    category: 'Monograph',
+    image: '/images/haikyuu/gallery/gallery-fly-high_4f3a4cd4.jpg',
+    description: 'The soaring spirit of the Karasuno crows looking out over the horizon.'
+  },
+  {
+    id: 3,
+    title: 'Nishinoya’s Defensive Dig',
+    category: 'Action',
+    image: '/images/haikyuu/gallery/gallery-nishinoya-dig_4e2b2157.jpg',
+    description: 'The Guardian Deity saving a dropping ball with lightning reflex.'
+  },
+  {
     id: 4,
-    title: 'Shoyo Hinata’s Airtime',
-    category: 'Character',
-    image: '/images/haikyuu/hinata-jump.jpg',
-    description: 'Suspended in mid-air with explosive kinetic energy and determination.'
+    title: 'Tsukishima’s Read Block',
+    category: 'Action',
+    image: '/images/haikyuu/gallery/gallery-tsukishima-block_4afc2958.jpg',
+    description: 'Analytical blocking shutting down opposing power hitters at the net.'
   },
   {
     id: 5,
-    title: 'Clutch Spike Over the Net',
-    category: 'Action',
-    image: '/images/haikyuu/gallery-action.jpg',
-    description: 'The sheer velocity of a spike capturing the spirit of flying higher.'
+    title: 'Team Friendship',
+    category: 'Bond',
+    image: '/images/haikyuu/gallery/gallery-team-friendship_0f6c17e4.jpg',
+    description: 'Deep camaraderie uniting every member on and off the court.'
+  },
+  {
+    id: 6,
+    title: 'Hinata’s Smile',
+    category: 'Character',
+    image: '/images/haikyuu/gallery/gallery-hinata-smile_05df74a5.jpg',
+    description: 'Pure joy and infectious enthusiasm for the game of volleyball.'
   }
 ];
 

@@ -1,5 +1,6 @@
 import type {Metadata} from 'next';
 import './globals.css';
+import LiquidGlassProvider from '@/components/LiquidGlassProvider';
 
 export const metadata: Metadata = {
   title: 'Haikyuu!! — The Flight of the Crows',
@@ -28,6 +29,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
         />
       </head>
       <body className="font-sans antialiased bg-[#F5F2EA] text-[#101010] dark:bg-[#101010] dark:text-[#F5F2EA] selection:bg-[#F26A21] selection:text-white transition-colors duration-300" suppressHydrationWarning>
+        <LiquidGlassProvider />
         {children}
       </body>
     </html>
