@@ -10,7 +10,7 @@ export const CHARACTERS = [
     ability: 'Freak Quick Attack & Extraterrestrial Jumping Ability',
     description: 'Inspired by the "Little Giant" he saw on television, Hinata possesses phenomenal leaping power and boundless stamina. Despite his short stature, he soars above tall blockers alongside Kageyama.',
     quote: 'Even if I’m not tall, I can jump!',
-    image: '/images/haikyuu/characters/characters-hinata.jpg',
+    image: '/images/haikyuu/characters-hinata.jpg',
     stats: { power: 3, jump: 5, stamina: 5, technique: 2, speed: 5, intelligence: 2 }
   },
   {
@@ -24,7 +24,7 @@ export const CHARACTERS = [
     ability: 'Absolute Precision Set & Tactical Court Vision',
     description: 'A genius setter once burdened by his autocratic nickname. Through Karasuno and Hinata, he learned to trust his spikers and became the beating heart of the team’s offense.',
     quote: 'The ball will be wherever you want it to be.',
-    image: '/images/haikyuu/characters/characters-kageyama.jpg',
+    image: '/images/haikyuu/characters-kageyama.jpg',
     stats: { power: 4, jump: 4, stamina: 4, technique: 5, speed: 4, intelligence: 5 }
   },
   {
@@ -38,7 +38,7 @@ export const CHARACTERS = [
     ability: 'Impenetrable Reception & Unshakable Leadership',
     description: 'The rock of Karasuno. Daichi keeps the hotheads in check, stabilizes team morale with fierce defensive receives, and holds the team together through every storm.',
     quote: 'As long as I’m here, you guys are invincible!',
-    image: '/images/haikyuu/characters/characters-daichi.jpg',
+    image: '/images/haikyuu/characters-daichi.jpg',
     stats: { power: 4, jump: 3, stamina: 4, technique: 4, speed: 3, intelligence: 4 }
   },
   {
@@ -52,7 +52,7 @@ export const CHARACTERS = [
     ability: 'Tactical Double-Setter Plays & Morale Booster',
     description: 'A gentle and perceptive vice-captain who understands every player’s psychological state. His court entries bring tactical pivots and a surge of cooperative energy.',
     quote: 'Let’s connect this one last ball!',
-    image: '/images/haikyuu/characters/characters-sugawara.jpg',
+    image: '/images/haikyuu/characters-sugawara.jpg',
     stats: { power: 2, jump: 3, stamina: 3, technique: 4, speed: 3, intelligence: 5 }
   },
   {
@@ -66,7 +66,7 @@ export const CHARACTERS = [
     ability: 'Power Spiking through Three-Man Blocks',
     description: 'Karasuno’s official ace with the physique of a viking and the gentle soul of an artist. Once he overcomes his inner doubts, his spikes pierce through any opponent.',
     quote: 'I have my reliable teammates behind me!',
-    image: '/images/haikyuu/characters/characters-asahi.jpg',
+    image: '/images/haikyuu/characters-asahi.jpg',
     stats: { power: 5, jump: 4, stamina: 3, technique: 3, speed: 3, intelligence: 3 }
   },
   {
@@ -80,7 +80,7 @@ export const CHARACTERS = [
     ability: 'Rolling Thunder Receive & Foot Save Mastery',
     description: 'Fearless, electrifying, and fiercely protective of his team. Nishinoya treats every loose ball as a live mission, keeping the ball alive with unmatched defensive reflexes.',
     quote: 'Leave the reception to me. You guys focus entirely on scoring!',
-    image: '/images/haikyuu/characters/characters-nishinoya.jpg',
+    image: '/images/haikyuu/characters-nishinoya.jpg',
     stats: { power: 2, jump: 4, stamina: 5, technique: 4, speed: 5, intelligence: 4 }
   },
   {
@@ -94,7 +94,7 @@ export const CHARACTERS = [
     ability: 'Cross-Shot Spikes Under Extreme Pressure',
     description: 'Loud, aggressive, and fiercely loyal. Tanaka never backs down from a mental duel and delivers clutch line shots when Karasuno needs grit the most.',
     quote: 'Keep your heads high! Volleyball is a sport where you’re always looking up!',
-    image: '/images/haikyuu/characters/characters-tanaka.jpg',
+    image: '/images/haikyuu/characters-tanaka.jpg',
     stats: { power: 4, jump: 4, stamina: 4, technique: 3, speed: 4, intelligence: 3 }
   },
   {
@@ -108,7 +108,7 @@ export const CHARACTERS = [
     ability: 'Analytical Blocking & Tactical Ball Touch',
     description: 'Tall, analytical, and sardonic. Tsukishima uses cold calculation and spatial reading to shut down opposing monster spikers with surgical precision.',
     quote: 'It’s just club activities. Why get so worked up?',
-    image: '/images/haikyuu/characters/characters-tsukishima.jpg',
+    image: '/images/haikyuu/characters-tsukishima.jpg',
     stats: { power: 3, jump: 4, stamina: 3, technique: 4, speed: 3, intelligence: 5 }
   },
   {
@@ -122,7 +122,7 @@ export const CHARACTERS = [
     ability: 'Floating Jump Serve',
     description: 'Initially lacking confidence compared to his peers, Yamaguchi trained relentlessly to master the floating serve, transforming into Karasuno’s dependable secret weapon.',
     quote: 'One point! I’ll score this point with my serve!',
-    image: '/images/haikyuu/characters/characters-yamaguchi.jpg',
+    image: '/images/haikyuu/characters-yamaguchi.jpg',
     stats: { power: 2, jump: 3, stamina: 3, technique: 3, speed: 3, intelligence: 3 }
   },
   {
@@ -136,7 +136,7 @@ export const CHARACTERS = [
     ability: 'Personalized Blocking Formations & Read Blocks',
     description: 'The cunning captain of Nekoma High. Known as the "conductor" of the blood-pact rivalry, Kuroo excels at psychological warfare and impenetrable defensive walls.',
     quote: 'We are the body and blood. Smooth running and circulating oxygen.',
-    image: '/images/haikyuu/characters/characters-kuroo.jpg',
+    image: '/images/haikyuu/characters-kuroo.jpg',
     stats: { power: 4, jump: 4, stamina: 4, technique: 5, speed: 4, intelligence: 5 }
   }
 ];
@@ -241,42 +241,42 @@ export const GALLERY_ITEMS = [
     id: 1,
     title: 'Team Celebration',
     category: 'Team',
-    image: '/images/haikyuu/gallery/gallery-team-celebration.jpg',
+    image: '/images/haikyuu/gallery-team-celebration.jpg',
     description: 'The shared joy of teamwork, sweat, and triumph after a grueling match.'
   },
   {
     id: 2,
     title: 'Fly High',
     category: 'Monograph',
-    image: '/images/haikyuu/gallery/gallery-fly-high.jpg',
+    image: '/images/haikyuu/gallery-fly-high.jpg',
     description: 'The soaring spirit of the Karasuno crows looking out over the horizon.'
   },
   {
     id: 3,
     title: 'Nishinoya’s Defensive Dig',
     category: 'Action',
-    image: '/images/haikyuu/gallery/gallery-nishinoya-dig.jpg',
+    image: '/images/haikyuu/gallery-nishinoya-dig.jpg',
     description: 'The Guardian Deity saving a dropping ball with lightning reflex.'
   },
   {
     id: 4,
     title: 'Tsukishima’s Read Block',
     category: 'Action',
-    image: '/images/haikyuu/gallery/gallery-tsukishima-block.jpg',
+    image: '/images/haikyuu/gallery-tsukishima-block.jpg',
     description: 'Analytical blocking shutting down opposing power hitters at the net.'
   },
   {
     id: 5,
     title: 'Team Friendship',
     category: 'Bond',
-    image: '/images/haikyuu/gallery/gallery-team-friendship.jpg',
+    image: '/images/haikyuu/gallery-team-friendship.jpg',
     description: 'Deep camaraderie uniting every member on and off the court.'
   },
   {
     id: 6,
     title: 'Hinata’s Smile',
     category: 'Character',
-    image: '/images/haikyuu/gallery/gallery-hinata-smile.jpg',
+    image: '/images/haikyuu/gallery-hinata-smile.jpg',
     description: 'Pure joy and infectious enthusiasm for the game of volleyball.'
   }
 ];

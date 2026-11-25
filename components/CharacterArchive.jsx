@@ -7,11 +7,6 @@ import { motion, AnimatePresence } from 'motion/react';
 
 export default function CharacterArchive() {
   const [selectedCharacter, setSelectedCharacter] = useState(null);
-  const [loadedImages, setLoadedImages] = useState({});
-
-  const handleImageLoad = (id) => {
-    setLoadedImages((prev) => ({ ...prev, [id]: true }));
-  };
 
   return (
     <section id="characters" className="py-28 px-6 bg-[#F5F2EA] dark:bg-[#101010] relative transition-colors border-b border-neutral-300 dark:border-neutral-800">
@@ -44,23 +39,27 @@ export default function CharacterArchive() {
               viewport={{ once: true }}
               transition={{ duration: 0.4, delay: idx * 0.04 }}
               onClick={() => setSelectedCharacter(char)}
-              glass=""
               className="group cursor-pointer rounded-lg bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 shadow-sm hover:border-[#F26A21] transition-all overflow-hidden flex flex-col justify-between"
             >
-              <div className="relative h-60 overflow-hidden bg-neutral-900 flex items-center justify-center">
+              <div className="relative aspect-video w-full overflow-hidden bg-neutral-900 flex items-center justify-center">
                 {char.image ? (
                   <>
-                    {!loadedImages[char.id] && (
-                      <div className="absolute inset-0 bg-neutral-200 dark:bg-neutral-800 animate-pulse flex items-center justify-center">
-                        <span className="text-xs uppercase tracking-widest text-neutral-500 font-bold">Loading...</span>
-                      </div>
-                    )}
+                    {/* Background Layer: Same character image, object-fit: cover, slight blur, reduced brightness */}
+                    <img
+                      src={char.image}
+                      alt=""
+                      aria-hidden="true"
+                      loading="lazy"
+                      className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-md brightness-[0.42] saturate-125 pointer-events-none select-none transition-transform duration-700 group-hover:scale-125"
+                    />
+                    {/* Subtle radial vignette for depth */}
+                    <div className="absolute inset-0 bg-black/20 pointer-events-none" />
+                    {/* Foreground Layer: Sharp original character portrait, centered horizontally and vertically with object-fit: contain */}
                     <img
                       src={char.image}
                       alt={char.name}
-                      onLoad={() => handleImageLoad(char.id)}
-                      className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${loadedImages[char.id] ? 'opacity-100' : 'opacity-0'}`}
-                      referrerPolicy="no-referrer"
+                      loading="lazy"
+                      className="relative z-10 w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-500 drop-shadow-[0_8px_20px_rgba(0,0,0,0.6)]"
                     />
                   </>
                 ) : (
@@ -76,15 +75,15 @@ export default function CharacterArchive() {
                     </div>
                   </div>
                 )}
-                <div className="absolute top-3 right-3 bg-[#101010] text-white font-display text-lg px-2.5 py-0.5 rounded shadow">
+                <div className="absolute top-3 right-3 bg-[#101010]/90 backdrop-blur-sm text-white font-display text-lg px-2.5 py-0.5 rounded shadow z-20 border border-white/10">
                   #{char.number}
                 </div>
                 {char.image && (
-                  <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 to-transparent p-4">
-                    <div className="text-[10px] uppercase tracking-widest text-[#F26A21] font-bold font-jp">
+                  <div className="absolute bottom-0 inset-x-0 z-20 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-4 pt-10 pointer-events-none">
+                    <div className="text-[10px] uppercase tracking-widest text-[#F26A21] font-bold font-jp drop-shadow">
                       {char.japaneseName}
                     </div>
-                    <h3 className="font-display text-2xl text-white tracking-wide">
+                    <h3 className="font-display text-2xl text-white tracking-wide drop-shadow">
                       {char.name}
                     </h3>
                   </div>
@@ -121,33 +120,47 @@ export default function CharacterArchive() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            onClick={() => setSelectedCharacter(null)}
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              glass=""
+              onClick={(e) => e.stopPropagation()}
               className="bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg max-w-2xl w-full overflow-hidden shadow-2xl relative"
             >
               <button
-                glass=""
                 onClick={() => setSelectedCharacter(null)}
                 aria-label="Close modal"
-                className="absolute top-4 right-4 z-10 p-2 rounded bg-neutral-900/80 text-white hover:bg-[#F26A21] transition-colors"
+                className="absolute top-4 right-4 z-30 p-2 rounded bg-neutral-900/80 text-white hover:bg-[#F26A21] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
 
               <div className="grid grid-cols-1 md:grid-cols-2">
-                <div className="relative h-64 md:h-full bg-neutral-900 flex items-center justify-center">
+                <div className="relative aspect-video md:aspect-auto md:min-h-[380px] md:h-full overflow-hidden bg-neutral-900 flex items-center justify-center">
                   {selectedCharacter.image ? (
-                    <img
-                      src={selectedCharacter.image}
-                      alt={selectedCharacter.name}
-                      className="w-full h-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
+                    <>
+                      {/* Modal Background Layer: Blurred & dimmed cover image */}
+                      <img
+                        src={selectedCharacter.image}
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-md brightness-[0.4] saturate-125 pointer-events-none select-none"
+                        referrerPolicy="no-referrer"
+                      />
+                      <div className="absolute inset-0 bg-black/20 pointer-events-none" />
+                      {/* Modal Foreground Layer: Sharp centered portrait */}
+                      <img
+                        src={selectedCharacter.image}
+                        alt={selectedCharacter.name}
+                        className="relative z-10 w-full h-full object-contain object-center p-3 drop-shadow-[0_10px_24px_rgba(0,0,0,0.65)]"
+                        referrerPolicy="no-referrer"
+                      />
+                      {/* Bottom Gradient Scrim for Portrait Polish */}
+                      <div className="absolute bottom-0 inset-x-0 h-20 bg-gradient-to-t from-black/75 to-transparent z-10 pointer-events-none" />
+                    </>
                   ) : (
                     <div className="w-full h-full bg-gradient-to-br from-neutral-800 to-neutral-900 flex flex-col items-center justify-center p-8 text-center">
                       <div className="w-16 h-16 rounded bg-[#F26A21]/20 border border-[#F26A21] flex items-center justify-center mb-4 text-[#F26A21] font-display text-3xl">
@@ -161,7 +174,7 @@ export default function CharacterArchive() {
                       </div>
                     </div>
                   )}
-                  <div className="absolute top-3 left-3 bg-[#101010] text-white font-display text-xl px-3 py-0.5 rounded shadow">
+                  <div className="absolute top-3 left-3 bg-[#101010]/90 backdrop-blur-sm text-white font-display text-xl px-3 py-0.5 rounded shadow z-20 border border-white/10">
                     #{selectedCharacter.number}
                   </div>
                 </div>
@@ -194,9 +207,8 @@ export default function CharacterArchive() {
 
                   <div className="mt-8 pt-4 border-t border-neutral-200 dark:border-neutral-800 flex justify-end">
                     <button
-                      glass=""
                       onClick={() => setSelectedCharacter(null)}
-                      className="px-5 py-2 bg-[#F26A21] hover:bg-[#d55512] text-white text-xs font-bold uppercase tracking-wider rounded transition-colors"
+                      className="px-5 py-2 bg-[#F26A21] hover:bg-[#d55512] text-white text-xs font-bold uppercase tracking-wider rounded transition-colors cursor-pointer"
                     >
                       Close Profile
                     </button>

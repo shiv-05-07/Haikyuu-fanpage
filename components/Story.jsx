@@ -118,11 +118,21 @@ export default function Story() {
               United under the banner of the Crows, every member contributes their unique strength to reach the summit.
             </p>
           </div>
-          <div className="rounded-xl overflow-hidden border-2 border-neutral-900 dark:border-neutral-700 shadow-2xl bg-neutral-900">
+          <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[680px] rounded-xl overflow-hidden border-2 border-neutral-900 dark:border-neutral-700 shadow-2xl bg-neutral-950 flex items-center justify-center group">
+            {/* Blurred, enlarged background layer to fill any surrounding space smoothly */}
+            <img
+              src="/images/haikyuu/team/team-karasuno-team.jpg"
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-xl brightness-[0.42] saturate-125 pointer-events-none select-none"
+              referrerPolicy="no-referrer"
+            />
+            <div className="absolute inset-0 bg-black/15 pointer-events-none" />
+            {/* Complete, uncropped landscape team photograph in the foreground */}
             <img
               src="/images/haikyuu/team/team-karasuno-team.jpg"
               alt="Karasuno Team"
-              className="w-full h-[450px] sm:h-[550px] object-cover hover:scale-102 transition-transform duration-700"
+              className="relative z-10 w-full h-full object-contain object-center group-hover:scale-[1.02] transition-transform duration-700 drop-shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
               referrerPolicy="no-referrer"
             />
           </div>

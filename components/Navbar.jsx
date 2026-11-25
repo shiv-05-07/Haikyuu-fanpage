@@ -8,7 +8,7 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <header glass="" className="sticky top-0 z-50 backdrop-blur-md bg-[#F5F2EA]/90 dark:bg-[#101010]/90 border-b border-neutral-200 dark:border-neutral-800 transition-colors w-full">
+    <header className="sticky top-0 z-50 backdrop-blur-md bg-[#F5F2EA]/90 dark:bg-[#101010]/90 border-b border-neutral-200 dark:border-neutral-800 transition-colors w-full">
       <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between gap-8">
         
         {/* Zone 1: Brand Wordmark */}
@@ -59,7 +59,6 @@ export default function Navbar() {
 
           <a
             href="#quiz"
-            glass=""
             className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-xs font-bold uppercase tracking-wider text-white bg-[#F26A21] hover:bg-[#d55512] rounded transition-all whitespace-nowrap shrink-0 shadow-sm"
           >
             Play Challenge
@@ -67,7 +66,6 @@ export default function Navbar() {
 
           {/* Mobile Menu Button */}
           <button
-            glass=""
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="lg:hidden p-2 text-neutral-800 dark:text-neutral-200"
             aria-label="Open mobile menu"
@@ -79,7 +77,7 @@ export default function Navbar() {
 
       {/* Mobile Dropdown */}
       {mobileMenuOpen && (
-        <div glass="" className="lg:hidden absolute top-full left-0 w-full bg-[#F5F2EA] dark:bg-[#101010] border-b border-neutral-200 dark:border-neutral-800 p-6 flex flex-col gap-4 shadow-xl">
+        <div className="lg:hidden absolute top-full left-0 w-full bg-[#F5F2EA] dark:bg-[#101010] border-b border-neutral-200 dark:border-neutral-800 p-6 flex flex-col gap-4 shadow-xl">
           <a
             href="#story"
             onClick={() => setMobileMenuOpen(false)}

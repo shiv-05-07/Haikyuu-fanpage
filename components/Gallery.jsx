@@ -1,26 +1,274 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { GALLERY_ITEMS } from '@/data/haikyuuData';
-import { Sparkles, Image as ImageIcon, X, Eye } from 'lucide-react';
+import { X, Eye, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
-export default function Gallery() {
-  const [activeImage, setActiveImage] = useState(null);
-  const [loadedImages, setLoadedImages] = useState({});
+const ORBIT_PARTICLES = [
+  { id: 1, top: '12%', left: '14%', size: 4, opacity: 0.35, duration: 5.2 },
+  { id: 2, top: '24%', left: '84%', size: 6, opacity: 0.45, duration: 6.4 },
+  { id: 3, top: '76%', left: '12%', size: 5, opacity: 0.3, duration: 5.8 },
+  { id: 4, top: '82%', left: '88%', size: 4, opacity: 0.4, duration: 6.1 },
+  { id: 5, top: '18%', left: '52%', size: 3, opacity: 0.25, duration: 4.9 },
+  { id: 6, top: '68%', left: '72%', size: 5, opacity: 0.35, duration: 5.5 },
+  { id: 7, top: '42%', left: '8%', size: 3, opacity: 0.3, duration: 6.7 },
+  { id: 8, top: '48%', left: '92%', size: 4, opacity: 0.3, duration: 5.3 },
+];
 
-  const handleImageLoad = (id) => {
-    setLoadedImages((prev) => ({ ...prev, [id]: true }));
+export default function Gallery() {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeImage, setActiveImage] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [imageRatios, setImageRatios] = useState({});
+  const [viewport, setViewport] = useState({ width: 1280, height: 800 });
+
+  const totalItems = GALLERY_ITEMS.length;
+  const pointerStartX = useRef(null);
+  const pointerStartY = useRef(null);
+  const pointerDeltaX = useRef(0);
+  const hasDraggedRef = useRef(false);
+
+  // Track viewport size so the fullscreen viewer can dynamically fit any image aspect ratio
+  useEffect(() => {
+    const updateViewport = () => {
+      setViewport({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+    };
+    updateViewport();
+    window.addEventListener('resize', updateViewport);
+    return () => window.removeEventListener('resize', updateViewport);
+  }, []);
+
+  const recordImageDimensions = useCallback((id, e) => {
+    const img = e.currentTarget;
+    if (img && img.naturalWidth && img.naturalHeight) {
+      const ratio = img.naturalWidth / img.naturalHeight;
+      setImageRatios((prev) => {
+        if (prev[id] && Math.abs(prev[id] - ratio) < 0.01) return prev;
+        return { ...prev, [id]: ratio };
+      });
+    }
+  }, []);
+
+  const goNext = useCallback(() => {
+    setActiveIndex((prev) => (prev + 1) % totalItems);
+  }, [totalItems]);
+
+  const goPrev = useCallback(() => {
+    setActiveIndex((prev) => (prev - 1 + totalItems) % totalItems);
+  }, [totalItems]);
+
+  const goToSlide = useCallback((index) => {
+    setActiveIndex(index);
+  }, []);
+
+  // Keyboard navigation when lightbox is open or carousel is focused
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (activeImage) {
+        if (e.key === 'Escape') {
+          setActiveImage(null);
+        } else if (e.key === 'ArrowRight') {
+          const nextIdx = (activeIndex + 1) % totalItems;
+          setActiveIndex(nextIdx);
+          setActiveImage(GALLERY_ITEMS[nextIdx]);
+        } else if (e.key === 'ArrowLeft') {
+          const prevIdx = (activeIndex - 1 + totalItems) % totalItems;
+          setActiveIndex(prevIdx);
+          setActiveImage(GALLERY_ITEMS[prevIdx]);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeImage, activeIndex, totalItems]);
+
+  const getRelativeOffset = (idx) => {
+    let diff = idx - activeIndex;
+    if (diff > totalItems / 2) diff -= totalItems;
+    if (diff <= -totalItems / 2) diff += totalItems;
+    return diff;
   };
 
+  // Touch & Mouse Drag Handlers (preserving vertical page scroll)
+  const handleTouchStart = (e) => {
+    if (!e.touches || e.touches.length === 0) return;
+    pointerStartX.current = e.touches[0].clientX;
+    pointerStartY.current = e.touches[0].clientY;
+    pointerDeltaX.current = 0;
+    hasDraggedRef.current = false;
+  };
+
+  const handleTouchMove = (e) => {
+    if (pointerStartX.current === null || !e.touches || e.touches.length === 0) return;
+    const dx = e.touches[0].clientX - pointerStartX.current;
+    const dy = e.touches[0].clientY - pointerStartY.current;
+    // Only count as horizontal drag if horizontal delta exceeds vertical delta
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12) {
+      hasDraggedRef.current = true;
+      pointerDeltaX.current = dx;
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (pointerStartX.current !== null && Math.abs(pointerDeltaX.current) > 45) {
+      if (pointerDeltaX.current < 0) {
+        goNext();
+      } else {
+        goPrev();
+      }
+    }
+    pointerStartX.current = null;
+    pointerStartY.current = null;
+    pointerDeltaX.current = 0;
+  };
+
+  const handleMouseDown = (e) => {
+    // Only primary mouse button
+    if (e.button !== 0) return;
+    pointerStartX.current = e.clientX;
+    pointerDeltaX.current = 0;
+    hasDraggedRef.current = false;
+    setIsDragging(true);
+  };
+
+  const handleMouseMove = (e) => {
+    if (!isDragging || pointerStartX.current === null) return;
+    const dx = e.clientX - pointerStartX.current;
+    pointerDeltaX.current = dx;
+    if (Math.abs(dx) > 10) {
+      hasDraggedRef.current = true;
+    }
+  };
+
+  const handleMouseUp = () => {
+    if (!isDragging) return;
+    if (Math.abs(pointerDeltaX.current) > 50) {
+      if (pointerDeltaX.current < 0) {
+        goNext();
+      } else {
+        goPrev();
+      }
+    }
+    pointerStartX.current = null;
+    pointerDeltaX.current = 0;
+    setIsDragging(false);
+  };
+
+  const handleCardClick = (item, offset) => {
+    if (hasDraggedRef.current) {
+      hasDraggedRef.current = false;
+      return;
+    }
+    if (offset === 0) {
+      setActiveImage(item);
+    } else if (offset === 1 || offset > 1) {
+      goNext();
+    } else if (offset === -1 || offset < -1) {
+      goPrev();
+    }
+  };
+
+  const handleCarouselKeyDown = (e) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      goNext();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      goPrev();
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setActiveImage(GALLERY_ITEMS[activeIndex]);
+    }
+  };
+
+  // Calculate dynamic fullscreen modal dimensions adapted to the active image's natural aspect ratio
+  const getLightboxDimensions = () => {
+    if (!activeImage) return { width: 880, imageHeight: 540 };
+    const ratio = imageRatios[activeImage.id] || 1.33;
+    const isMobile = viewport.width < 640;
+
+    const horizontalMargin = isMobile ? 16 : 64;
+    const captionReserve = isMobile ? 116 : 104;
+    const verticalMargin = isMobile ? 24 : 56;
+
+    const maxAvailW = Math.min(viewport.width - horizontalMargin, 1280);
+    const maxAvailH = Math.max(viewport.height - captionReserve - verticalMargin, 260);
+
+    let fitW = maxAvailW;
+    let fitH = fitW / ratio;
+
+    if (fitH > maxAvailH) {
+      fitH = maxAvailH;
+      fitW = fitH * ratio;
+    }
+
+    // Ensure comfortable minimum width for the caption footer while matching image aspect ratio
+    const minCardWidth = isMobile ? Math.min(280, maxAvailW) : Math.min(380, maxAvailW);
+    return {
+      width: Math.round(Math.max(fitW, minCardWidth)),
+      imageHeight: Math.round(fitH),
+    };
+  };
+
+  const lightboxDims = getLightboxDimensions();
+
   return (
-    <section id="gallery" className="py-28 px-6 bg-[#EAE5D9] dark:bg-[#141414] relative overflow-hidden transition-colors border-b border-neutral-300 dark:border-neutral-800">
+    <section
+      id="gallery"
+      className="py-24 sm:py-28 px-2 sm:px-6 bg-[#EAE5D9] dark:bg-[#141414] relative overflow-hidden transition-colors border-b border-neutral-300 dark:border-neutral-800"
+    >
+      {/* Subtle Manga Halftone Pattern */}
       <div className="absolute inset-0 bg-halftone opacity-10 pointer-events-none" />
 
+      {/* Galaxy / Orbital Atmosphere Layer */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center">
+        {/* Soft Radial Aura Glow */}
+        <div
+          className="w-[580px] sm:w-[860px] h-[580px] sm:h-[860px] rounded-full opacity-35 dark:opacity-25 blur-3xl transition-opacity duration-700"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(242,106,33,0.22) 0%, rgba(242,106,33,0.06) 45%, transparent 72%)',
+          }}
+        />
+
+        {/* Outer Orbital Ring */}
+        <div className="absolute w-[360px] sm:w-[760px] lg:w-[1080px] h-[240px] sm:h-[420px] lg:h-[520px] rounded-full border border-neutral-900/10 dark:border-white/10 -rotate-6" />
+
+        {/* Inner Dashed Orbital Ring */}
+        <div className="absolute w-[310px] sm:w-[620px] lg:w-[880px] h-[195px] sm:h-[340px] lg:h-[420px] rounded-full border border-dashed border-[#F26A21]/25 dark:border-[#F26A21]/30 rotate-3" />
+
+        {/* Restrained Floating Orbital Particles */}
+        {ORBIT_PARTICLES.map((particle) => (
+          <motion.span
+            key={particle.id}
+            animate={{
+              y: [-6, 6, -6],
+              opacity: [particle.opacity * 0.7, particle.opacity, particle.opacity * 0.7],
+            }}
+            transition={{
+              duration: particle.duration,
+              repeat: Infinity,
+              ease: 'easeInOut',
+            }}
+            className="absolute rounded-full bg-[#F26A21]"
+            style={{
+              top: particle.top,
+              left: particle.left,
+              width: `${particle.size}px`,
+              height: `${particle.size}px`,
+              boxShadow: '0 0 10px rgba(242, 106, 33, 0.45)',
+            }}
+          />
+        ))}
+      </div>
+
       <div className="max-w-7xl mx-auto relative z-10">
-        
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-20">
+        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 px-2">
           <div className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#F26A21] mb-4">
             <span>Archive</span>
             <span aria-hidden="true">·</span>
@@ -30,105 +278,337 @@ export default function Gallery() {
             FRAMES THAT LIVE <span className="text-[#F26A21]">FOREVER</span>
           </h2>
           <p className="text-neutral-700 dark:text-neutral-300 text-base sm:text-lg font-normal">
-            Iconic anime moments, emotional character triumphs, and high-velocity volleyball action sequences. Click any frame to inspect in full screen.
+            Iconic anime moments, emotional character triumphs, and high-velocity volleyball action sequences. Drag, swipe, or use the orbital controls, then click the active frame to inspect in full screen.
           </p>
         </div>
 
-        {/* Gallery Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {GALLERY_ITEMS.map((item, idx) => (
-            <motion.div
-              key={item.id}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: idx * 0.08 }}
-              onClick={() => setActiveImage(item)}
-              className="group cursor-pointer rounded-lg bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 shadow-sm overflow-hidden flex flex-col relative"
-            >
-              <div className="relative h-60 bg-neutral-900 overflow-hidden">
-                {!loadedImages[item.id] && (
-                  <div className="absolute inset-0 bg-neutral-200 dark:bg-neutral-800 animate-pulse flex items-center justify-center">
-                    <span className="text-xs uppercase tracking-widest text-neutral-500 font-bold">Loading Frame...</span>
+        {/* Galaxy Orbital Horizontal Carousel */}
+        <div
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Frames That Live Forever visual gallery"
+          tabIndex={0}
+          onKeyDown={handleCarouselKeyDown}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          className={`relative w-full h-[500px] sm:h-[600px] md:h-[650px] lg:h-[700px] flex items-center justify-center select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] rounded-xl ${
+            isDragging ? 'cursor-grabbing' : 'cursor-grab'
+          }`}
+          style={{ touchAction: 'pan-y' }}
+        >
+          {/* Desktop & Tablet Previous Arrow */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              goPrev();
+            }}
+            aria-label="Previous gallery frame"
+            className="hidden sm:flex items-center justify-center w-12 h-12 rounded-full bg-white/95 dark:bg-neutral-900/95 text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 hover:border-[#F26A21] hover:bg-[#F26A21] hover:text-white dark:hover:bg-[#F26A21] shadow-xl backdrop-blur-md transition-all duration-200 absolute left-1 md:left-3 lg:left-6 z-40 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
+          >
+            <ChevronLeft className="w-6 h-6" />
+          </button>
+
+          {/* Desktop & Tablet Next Arrow */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              goNext();
+            }}
+            aria-label="Next gallery frame"
+            className="hidden sm:flex items-center justify-center w-12 h-12 rounded-full bg-white/95 dark:bg-neutral-900/95 text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 hover:border-[#F26A21] hover:bg-[#F26A21] hover:text-white dark:hover:bg-[#F26A21] shadow-xl backdrop-blur-md transition-all duration-200 absolute right-1 md:right-3 lg:right-6 z-40 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
+          >
+            <ChevronRight className="w-6 h-6" />
+          </button>
+
+          {/* Carousel Track Cards */}
+          <div className="relative w-full h-full flex items-center justify-center overflow-visible">
+            {GALLERY_ITEMS.map((item, idx) => {
+              const offset = getRelativeOffset(idx);
+              const isCenter = offset === 0;
+              const isNeighbor = Math.abs(offset) === 1;
+              const isSecondaryNeighbor = Math.abs(offset) === 2;
+
+              // Calculate position, scale, and opacity for orbital depth effect
+              let translateX = '0%';
+              let scale = 1;
+              let opacity = 1;
+              let zIndex = 30;
+              let rotateY = 0;
+
+              if (offset === -1) {
+                translateX = '-66%';
+                scale = 0.82;
+                opacity = 0.5;
+                zIndex = 20;
+                rotateY = 8;
+              } else if (offset === 1) {
+                translateX = '66%';
+                scale = 0.82;
+                opacity = 0.5;
+                zIndex = 20;
+                rotateY = -8;
+              } else if (offset === -2) {
+                translateX = '-115%';
+                scale = 0.7;
+                opacity = 0.16;
+                zIndex = 10;
+                rotateY = 14;
+              } else if (offset === 2) {
+                translateX = '115%';
+                scale = 0.7;
+                opacity = 0.16;
+                zIndex = 10;
+                rotateY = -14;
+              } else if (Math.abs(offset) > 2) {
+                translateX = offset < 0 ? '-140%' : '140%';
+                scale = 0.65;
+                opacity = 0;
+                zIndex = 5;
+              }
+
+              return (
+                <motion.article
+                  key={item.id}
+                  aria-hidden={!isCenter}
+                  initial={false}
+                  animate={{
+                    x: translateX,
+                    scale,
+                    opacity,
+                    rotateY,
+                    zIndex,
+                  }}
+                  transition={{
+                    type: 'spring',
+                    stiffness: 260,
+                    damping: 28,
+                    mass: 0.9,
+                  }}
+                  onClick={() => handleCardClick(item, offset)}
+                  style={{
+                    transformStyle: 'preserve-3d',
+                    pointerEvents: isCenter || isNeighbor || isSecondaryNeighbor ? 'auto' : 'none',
+                  }}
+                  className={`absolute w-[90vw] sm:w-[82vw] md:w-[76vw] max-w-[390px] sm:max-w-[640px] md:max-w-[760px] lg:max-w-[880px] rounded-xl bg-white dark:bg-neutral-900 border transition-colors overflow-hidden flex flex-col ${
+                    isCenter
+                      ? 'border-[#F26A21] dark:border-[#F26A21] shadow-[0_24px_65px_-15px_rgba(242,106,33,0.32),0_14px_35px_-10px_rgba(0,0,0,0.3)] cursor-pointer'
+                      : 'border-neutral-300 dark:border-neutral-800 shadow-md hover:opacity-80 cursor-pointer'
+                  }`}
+                >
+                  {/* Substantially Enlarged Image Display Area with Layered Composition */}
+                  <div className="relative h-[340px] sm:h-[440px] md:h-[490px] lg:h-[540px] bg-neutral-950 overflow-hidden group flex items-center justify-center">
+                    {/* Softly blurred, enlarged background layer so any aspect ratio fills the frame harmoniously */}
+                    <img
+                      src={item.image}
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                      className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-xl brightness-[0.45] saturate-125 opacity-90 pointer-events-none select-none"
+                    />
+                    {/* Subtle ambient radial vignette */}
+                    <div className="absolute inset-0 bg-black/15 pointer-events-none" />
+
+                    {/* Complete, uncropped foreground artwork using object-fit: contain */}
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      loading="eager"
+                      draggable={false}
+                      onLoad={(e) => recordImageDimensions(item.id, e)}
+                      className={`relative z-10 w-full h-full object-contain object-center transition-transform duration-700 drop-shadow-[0_10px_28px_rgba(0,0,0,0.65)] ${
+                        isCenter ? 'group-hover:scale-[1.03]' : ''
+                      }`}
+                    />
+
+                    {/* Subtle Bottom Scrim for Contrast */}
+                    <div className="absolute inset-x-0 bottom-0 h-20 z-10 bg-gradient-to-t from-black/65 via-black/20 to-transparent pointer-events-none" />
+
+                    {/* Category Badge & Frame Index */}
+                    <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
+                      <span className="bg-[#101010]/90 backdrop-blur-sm text-white font-mono text-xs px-3 py-1 rounded border border-white/10 shadow">
+                        {item.category}
+                      </span>
+                      <span className="bg-[#101010]/85 backdrop-blur-sm text-[#F26A21] font-mono text-xs font-bold px-2.5 py-1 rounded border border-[#F26A21]/30">
+                        0{idx + 1} / 0{totalItems}
+                      </span>
+                    </div>
+
+                    {/* Hover / Active Fullscreen Affordance */}
+                    {isCenter && (
+                      <div className="absolute inset-0 z-20 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
+                        <div className="px-4 py-2.5 bg-[#F26A21] text-white font-bold text-xs uppercase tracking-widest rounded shadow-lg flex items-center gap-2 transform group-hover:scale-105 transition-transform">
+                          <Eye className="w-4 h-4" /> Inspect Frame
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Quick Expand Corner Icon on Center Card */}
+                    {isCenter && (
+                      <div className="absolute bottom-3 right-3 z-20 sm:opacity-85 group-hover:opacity-100 transition-opacity pointer-events-none">
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-black/75 backdrop-blur-sm text-white text-[11px] font-medium border border-white/15">
+                          <Maximize2 className="w-3 h-3 text-[#F26A21]" />
+                          <span>Click to expand</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  onLoad={() => handleImageLoad(item.id)}
-                  className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ${loadedImages[item.id] ? 'opacity-100' : 'opacity-0'}`}
-                  referrerPolicy="no-referrer"
-                />
-                <div className="absolute top-3 left-3 bg-[#101010] text-white font-mono text-xs px-2.5 py-0.5 rounded shadow">
-                  {item.category}
-                </div>
-                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <div className="px-4 py-2 bg-[#F26A21] text-white font-bold text-xs uppercase tracking-widest rounded shadow flex items-center gap-2">
-                    <Eye className="w-4 h-4" /> Inspect Frame
+
+                  {/* Compact, Balanced Caption & Description Footer */}
+                  <div className="px-5 py-4 sm:px-6 sm:py-5 bg-white dark:bg-neutral-900 flex flex-col justify-between">
+                    <div className="flex items-baseline justify-between gap-3 mb-1">
+                      <h3
+                        className={`font-display text-2xl sm:text-3xl tracking-wide transition-colors ${
+                          isCenter
+                            ? 'text-neutral-900 dark:text-neutral-50'
+                            : 'text-neutral-700 dark:text-neutral-300'
+                        }`}
+                      >
+                        {item.title}
+                      </h3>
+                      <span className="text-xs font-semibold uppercase tracking-widest text-[#F26A21] shrink-0">
+                        {item.category}
+                      </span>
+                    </div>
+                    <p className="text-neutral-700 dark:text-neutral-300 text-sm sm:text-base font-normal line-clamp-2">
+                      {item.description}
+                    </p>
                   </div>
-                </div>
-              </div>
-              <div className="p-6">
-                <h3 className="font-display text-2xl text-neutral-900 dark:text-neutral-50 mb-2 group-hover:text-[#F26A21] transition-colors">
-                  {item.title}
-                </h3>
-                <p className="text-neutral-700 dark:text-neutral-300 text-sm font-normal">
-                  {item.description}
-                </p>
-              </div>
-            </motion.div>
-          ))}
+                </motion.article>
+              );
+            })}
+          </div>
         </div>
 
+        {/* Carousel Controls & Pagination Indicators */}
+        <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
+          {/* Mobile Arrow Buttons + Pagination Dots */}
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label="Previous frame"
+              className="sm:hidden flex items-center justify-center w-10 h-10 rounded-full bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 active:bg-[#F26A21] active:text-white transition-colors shadow-sm"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+
+            <div
+              role="tablist"
+              aria-label="Gallery slide indicators"
+              className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-white/70 dark:bg-neutral-900/70 backdrop-blur-sm border border-neutral-300/80 dark:border-neutral-800"
+            >
+              {GALLERY_ITEMS.map((item, idx) => {
+                const isActive = idx === activeIndex;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`View frame ${idx + 1}: ${item.title}`}
+                    onClick={() => goToSlide(idx)}
+                    className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] ${
+                      isActive
+                        ? 'w-8 bg-[#F26A21] shadow-[0_0_8px_rgba(242,106,33,0.6)]'
+                        : 'w-2.5 bg-neutral-400 dark:bg-neutral-600 hover:bg-neutral-600 dark:hover:bg-neutral-400'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label="Next frame"
+              className="sm:hidden flex items-center justify-center w-10 h-10 rounded-full bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 active:bg-[#F26A21] active:text-white transition-colors shadow-sm"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* Fullscreen Lightbox Modal */}
+      {/* Dynamic Aspect-Ratio Fullscreen Lightbox Modal */}
       <AnimatePresence>
         {activeImage && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md"
+            onClick={() => setActiveImage(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-black/92 backdrop-blur-md"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              className="relative max-w-5xl w-full bg-neutral-900 border border-neutral-700 rounded-lg overflow-hidden shadow-2xl"
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: `${lightboxDims.width}px`,
+                maxWidth: '96vw',
+              }}
+              className="relative bg-neutral-950 border border-neutral-800 rounded-xl overflow-hidden shadow-[0_25px_80px_rgba(0,0,0,0.85)] flex flex-col transition-[width] duration-200"
             >
+              {/* Top-Right Close Button */}
               <button
+                type="button"
                 onClick={() => setActiveImage(null)}
                 aria-label="Close lightbox"
-                className="absolute top-4 right-4 z-10 p-2 rounded bg-black/80 text-white hover:bg-[#F26A21] transition-colors"
+                className="absolute top-3 right-3 z-30 p-2.5 rounded-full bg-black/80 text-white border border-white/15 hover:bg-[#F26A21] hover:border-[#F26A21] transition-colors cursor-pointer shadow-lg"
               >
-                <X className="w-6 h-6" />
+                <X className="w-5 h-5" />
               </button>
 
-              <div className="max-h-[75vh] bg-black flex items-center justify-center overflow-hidden">
+              {/* Dynamic Image Viewport Sized to the Selected Image's Aspect Ratio */}
+              <div
+                style={{
+                  height: `${lightboxDims.imageHeight}px`,
+                  maxHeight: '80vh',
+                }}
+                className="relative w-full bg-neutral-950 flex items-center justify-center overflow-hidden select-none"
+              >
+                {/* Soft ambient background fill in case the caption min-width exceeds a very narrow portrait */}
+                <img
+                  src={activeImage.image}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl brightness-[0.3] opacity-70 pointer-events-none"
+                />
                 <img
                   src={activeImage.image}
                   alt={activeImage.title}
-                  className="max-h-[75vh] w-auto object-contain"
-                  referrerPolicy="no-referrer"
+                  onLoad={(e) => recordImageDimensions(activeImage.id, e)}
+                  className="relative z-10 w-full h-full object-contain object-center"
                 />
               </div>
 
-              <div className="p-6 bg-neutral-900 border-t border-neutral-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div>
-                  <span className="text-xs uppercase tracking-widest text-[#F26A21] font-bold">
-                    {activeImage.category}
-                  </span>
-                  <h3 className="font-display text-3xl text-white">
+              {/* Lightbox Metadata Bar */}
+              <div className="px-4 py-3.5 sm:px-6 sm:py-4 bg-neutral-900/95 border-t border-neutral-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <span className="text-[11px] uppercase tracking-widest text-[#F26A21] font-bold">
+                      {activeImage.category}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-2xl sm:text-3xl text-white tracking-wide leading-tight">
                     {activeImage.title}
                   </h3>
-                  <p className="text-neutral-400 text-sm">
+                  <p className="text-neutral-300 text-xs sm:text-sm mt-0.5">
                     {activeImage.description}
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setActiveImage(null)}
-                  className="px-5 py-2 bg-[#F26A21] hover:bg-[#d55512] text-white text-xs font-bold uppercase tracking-wider rounded transition-colors whitespace-nowrap"
+                  className="px-4 py-2 bg-[#F26A21] hover:bg-[#d55512] text-white text-xs font-bold uppercase tracking-wider rounded transition-colors whitespace-nowrap cursor-pointer shrink-0 self-end sm:self-center"
                 >
                   Close View
                 </button>
