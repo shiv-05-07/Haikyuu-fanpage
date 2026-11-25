@@ -27,9 +27,10 @@ export default function ThemeToggle() {
 
   return (
     <button
+      type="button"
       onClick={toggleTheme}
       aria-label="Toggle theme"
-      className="p-2.5 rounded-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 hover:border-[#F26A21] dark:hover:border-[#F26A21] transition-colors shadow-sm"
+      className="p-2.5 rounded-full glass-control text-neutral-800 dark:text-neutral-200 hover:border-[#F26A21] dark:hover:border-[#F26A21] active:scale-95 transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
     >
       {isDark ? <Sun className="w-4 h-4 text-[#F26A21]" /> : <Moon className="w-4 h-4 text-[#F26A21]" />}
     </button>

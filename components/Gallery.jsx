@@ -4,6 +4,11 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { GALLERY_ITEMS } from '@/data/haikyuuData';
 import { X, Eye, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import {
+  ScrollReveal,
+  HeadingReveal,
+  LeadTextReveal,
+} from './MotionSystem';
 
 const ORBIT_PARTICLES = [
   { id: 1, top: '12%', left: '14%', size: 4, opacity: 0.35, duration: 5.2 },
@@ -269,232 +274,246 @@ export default function Gallery() {
       <div className="max-w-7xl mx-auto relative z-10">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 px-2">
-          <div className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#F26A21] mb-4">
+          <ScrollReveal
+            variant="eyebrow"
+            className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#F26A21] mb-4"
+          >
             <span>Archive</span>
             <span aria-hidden="true">·</span>
             <span>Visual Monograph</span>
-          </div>
-          <h2 className="font-display text-5xl sm:text-7xl tracking-tight text-neutral-900 dark:text-neutral-50 mb-6">
-            FRAMES THAT LIVE <span className="text-[#F26A21]">FOREVER</span>
-          </h2>
-          <p className="text-neutral-700 dark:text-neutral-300 text-base sm:text-lg font-normal">
-            Iconic anime moments, emotional character triumphs, and high-velocity volleyball action sequences. Drag, swipe, or use the orbital controls, then click the active frame to inspect in full screen.
-          </p>
+          </ScrollReveal>
+
+          <HeadingReveal
+            as="h2"
+            primaryText="FRAMES THAT LIVE"
+            accentText="FOREVER"
+            className="font-display text-5xl sm:text-7xl tracking-tight text-neutral-900 dark:text-neutral-50 mb-6"
+          />
+
+          <LeadTextReveal
+            text="Iconic anime moments, emotional character triumphs, and high-velocity volleyball action sequences. Drag, swipe, or use the orbital controls, then click the active frame to inspect in full screen."
+            className="text-neutral-700 dark:text-neutral-300 text-base sm:text-lg font-normal"
+          />
         </div>
 
-        {/* Galaxy Orbital Horizontal Carousel */}
-        <div
-          role="region"
-          aria-roledescription="carousel"
-          aria-label="Frames That Live Forever visual gallery"
-          tabIndex={0}
-          onKeyDown={handleCarouselKeyDown}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
-          className={`relative w-full h-[500px] sm:h-[600px] md:h-[650px] lg:h-[700px] flex items-center justify-center select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] rounded-xl ${
-            isDragging ? 'cursor-grabbing' : 'cursor-grab'
-          }`}
-          style={{ touchAction: 'pan-y' }}
-        >
-          {/* Desktop & Tablet Previous Arrow */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              goPrev();
-            }}
-            aria-label="Previous gallery frame"
-            className="hidden sm:flex items-center justify-center w-12 h-12 rounded-full bg-white/95 dark:bg-neutral-900/95 text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 hover:border-[#F26A21] hover:bg-[#F26A21] hover:text-white dark:hover:bg-[#F26A21] shadow-xl backdrop-blur-md transition-all duration-200 absolute left-1 md:left-3 lg:left-6 z-40 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
+        {/* Galaxy Orbital Horizontal Carousel wrapped in Repeatable ScrollReveal */}
+        <ScrollReveal variant="scale-up" delay={0.08}>
+          <div
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="Frames That Live Forever visual gallery"
+            tabIndex={0}
+            onKeyDown={handleCarouselKeyDown}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseUp}
+            className={`relative w-full h-[500px] sm:h-[600px] md:h-[650px] lg:h-[700px] flex items-center justify-center select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] rounded-xl ${
+              isDragging ? 'cursor-grabbing' : 'cursor-grab'
+            }`}
+            style={{ touchAction: 'pan-y' }}
           >
-            <ChevronLeft className="w-6 h-6" />
-          </button>
+            {/* Desktop & Tablet Previous Arrow — Selective Theme-Aware Glass Control */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                goPrev();
+              }}
+              aria-label="Previous gallery frame"
+              className="hidden sm:flex items-center justify-center w-12 h-12 rounded-full glass-control text-neutral-900 dark:text-white hover:bg-[#F26A21] hover:text-white dark:hover:bg-[#F26A21] active:scale-95 transition-all duration-200 absolute left-1 md:left-3 lg:left-6 z-40 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
+            >
+              <ChevronLeft className="w-6 h-6" />
+            </button>
 
-          {/* Desktop & Tablet Next Arrow */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              goNext();
-            }}
-            aria-label="Next gallery frame"
-            className="hidden sm:flex items-center justify-center w-12 h-12 rounded-full bg-white/95 dark:bg-neutral-900/95 text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 hover:border-[#F26A21] hover:bg-[#F26A21] hover:text-white dark:hover:bg-[#F26A21] shadow-xl backdrop-blur-md transition-all duration-200 absolute right-1 md:right-3 lg:right-6 z-40 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
-          >
-            <ChevronRight className="w-6 h-6" />
-          </button>
+            {/* Desktop & Tablet Next Arrow — Selective Theme-Aware Glass Control */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                goNext();
+              }}
+              aria-label="Next gallery frame"
+              className="hidden sm:flex items-center justify-center w-12 h-12 rounded-full glass-control text-neutral-900 dark:text-white hover:bg-[#F26A21] hover:text-white dark:hover:bg-[#F26A21] active:scale-95 transition-all duration-200 absolute right-1 md:right-3 lg:right-6 z-40 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
+            >
+              <ChevronRight className="w-6 h-6" />
+            </button>
 
-          {/* Carousel Track Cards */}
-          <div className="relative w-full h-full flex items-center justify-center overflow-visible">
-            {GALLERY_ITEMS.map((item, idx) => {
-              const offset = getRelativeOffset(idx);
-              const isCenter = offset === 0;
-              const isNeighbor = Math.abs(offset) === 1;
-              const isSecondaryNeighbor = Math.abs(offset) === 2;
+            {/* Carousel Track Cards */}
+            <div className="relative w-full h-full flex items-center justify-center overflow-visible">
+              {GALLERY_ITEMS.map((item, idx) => {
+                const offset = getRelativeOffset(idx);
+                const isCenter = offset === 0;
+                const isNeighbor = Math.abs(offset) === 1;
+                const isSecondaryNeighbor = Math.abs(offset) === 2;
 
-              // Calculate position, scale, and opacity for orbital depth effect
-              let translateX = '0%';
-              let scale = 1;
-              let opacity = 1;
-              let zIndex = 30;
-              let rotateY = 0;
+                // Calculate position, scale, and opacity for orbital depth effect
+                let translateX = '0%';
+                let scale = 1;
+                let opacity = 1;
+                let zIndex = 30;
+                let rotateY = 0;
 
-              if (offset === -1) {
-                translateX = '-66%';
-                scale = 0.82;
-                opacity = 0.5;
-                zIndex = 20;
-                rotateY = 8;
-              } else if (offset === 1) {
-                translateX = '66%';
-                scale = 0.82;
-                opacity = 0.5;
-                zIndex = 20;
-                rotateY = -8;
-              } else if (offset === -2) {
-                translateX = '-115%';
-                scale = 0.7;
-                opacity = 0.16;
-                zIndex = 10;
-                rotateY = 14;
-              } else if (offset === 2) {
-                translateX = '115%';
-                scale = 0.7;
-                opacity = 0.16;
-                zIndex = 10;
-                rotateY = -14;
-              } else if (Math.abs(offset) > 2) {
-                translateX = offset < 0 ? '-140%' : '140%';
-                scale = 0.65;
-                opacity = 0;
-                zIndex = 5;
-              }
+                if (offset === -1) {
+                  translateX = '-66%';
+                  scale = 0.82;
+                  opacity = 0.5;
+                  zIndex = 20;
+                  rotateY = 8;
+                } else if (offset === 1) {
+                  translateX = '66%';
+                  scale = 0.82;
+                  opacity = 0.5;
+                  zIndex = 20;
+                  rotateY = -8;
+                } else if (offset === -2) {
+                  translateX = '-115%';
+                  scale = 0.7;
+                  opacity = 0.16;
+                  zIndex = 10;
+                  rotateY = 14;
+                } else if (offset === 2) {
+                  translateX = '115%';
+                  scale = 0.7;
+                  opacity = 0.16;
+                  zIndex = 10;
+                  rotateY = -14;
+                } else if (Math.abs(offset) > 2) {
+                  translateX = offset < 0 ? '-140%' : '140%';
+                  scale = 0.65;
+                  opacity = 0;
+                  zIndex = 5;
+                }
 
-              return (
-                <motion.article
-                  key={item.id}
-                  aria-hidden={!isCenter}
-                  initial={false}
-                  animate={{
-                    x: translateX,
-                    scale,
-                    opacity,
-                    rotateY,
-                    zIndex,
-                  }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 260,
-                    damping: 28,
-                    mass: 0.9,
-                  }}
-                  onClick={() => handleCardClick(item, offset)}
-                  style={{
-                    transformStyle: 'preserve-3d',
-                    pointerEvents: isCenter || isNeighbor || isSecondaryNeighbor ? 'auto' : 'none',
-                  }}
-                  className={`absolute w-[90vw] sm:w-[82vw] md:w-[76vw] max-w-[390px] sm:max-w-[640px] md:max-w-[760px] lg:max-w-[880px] rounded-xl bg-white dark:bg-neutral-900 border transition-colors overflow-hidden flex flex-col ${
-                    isCenter
-                      ? 'border-[#F26A21] dark:border-[#F26A21] shadow-[0_24px_65px_-15px_rgba(242,106,33,0.32),0_14px_35px_-10px_rgba(0,0,0,0.3)] cursor-pointer'
-                      : 'border-neutral-300 dark:border-neutral-800 shadow-md hover:opacity-80 cursor-pointer'
-                  }`}
-                >
-                  {/* Substantially Enlarged Image Display Area with Layered Composition */}
-                  <div className="relative h-[340px] sm:h-[440px] md:h-[490px] lg:h-[540px] bg-neutral-950 overflow-hidden group flex items-center justify-center">
-                    {/* Softly blurred, enlarged background layer so any aspect ratio fills the frame harmoniously */}
-                    <img
-                      src={item.image}
-                      alt=""
-                      aria-hidden="true"
-                      draggable={false}
-                      className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-xl brightness-[0.45] saturate-125 opacity-90 pointer-events-none select-none"
-                    />
-                    {/* Subtle ambient radial vignette */}
-                    <div className="absolute inset-0 bg-black/15 pointer-events-none" />
+                return (
+                  <motion.article
+                    key={item.id}
+                    aria-hidden={!isCenter}
+                    initial={false}
+                    animate={{
+                      x: translateX,
+                      scale,
+                      opacity,
+                      rotateY,
+                      zIndex,
+                    }}
+                    transition={{
+                      type: 'spring',
+                      stiffness: 260,
+                      damping: 28,
+                      mass: 0.9,
+                    }}
+                    onClick={() => handleCardClick(item, offset)}
+                    style={{
+                      transformStyle: 'preserve-3d',
+                      pointerEvents: isCenter || isNeighbor || isSecondaryNeighbor ? 'auto' : 'none',
+                    }}
+                    className={`absolute w-[90vw] sm:w-[82vw] md:w-[76vw] max-w-[390px] sm:max-w-[640px] md:max-w-[760px] lg:max-w-[880px] rounded-xl bg-white dark:bg-neutral-900 border transition-colors overflow-hidden flex flex-col ${
+                      isCenter
+                        ? 'border-[#F26A21] dark:border-[#F26A21] shadow-[0_24px_65px_-15px_rgba(242,106,33,0.32),0_14px_35px_-10px_rgba(0,0,0,0.3)] cursor-pointer'
+                        : 'border-neutral-300 dark:border-neutral-800 shadow-md hover:opacity-80 cursor-pointer'
+                    }`}
+                  >
+                    {/* Substantially Enlarged Image Display Area with Layered Composition */}
+                    <div className="relative h-[340px] sm:h-[440px] md:h-[490px] lg:h-[540px] bg-neutral-950 overflow-hidden group flex items-center justify-center">
+                      {/* Softly blurred, enlarged background layer so any aspect ratio fills the frame harmoniously */}
+                      <img
+                        src={item.image}
+                        alt=""
+                        aria-hidden="true"
+                        draggable={false}
+                        className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-xl brightness-[0.45] saturate-125 opacity-90 pointer-events-none select-none"
+                      />
+                      {/* Subtle ambient radial vignette */}
+                      <div className="absolute inset-0 bg-black/15 pointer-events-none" />
 
-                    {/* Complete, uncropped foreground artwork using object-fit: contain */}
-                    <img
-                      src={item.image}
-                      alt={item.title}
-                      loading="eager"
-                      draggable={false}
-                      onLoad={(e) => recordImageDimensions(item.id, e)}
-                      className={`relative z-10 w-full h-full object-contain object-center transition-transform duration-700 drop-shadow-[0_10px_28px_rgba(0,0,0,0.65)] ${
-                        isCenter ? 'group-hover:scale-[1.03]' : ''
-                      }`}
-                    />
-
-                    {/* Subtle Bottom Scrim for Contrast */}
-                    <div className="absolute inset-x-0 bottom-0 h-20 z-10 bg-gradient-to-t from-black/65 via-black/20 to-transparent pointer-events-none" />
-
-                    {/* Category Badge & Frame Index */}
-                    <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
-                      <span className="bg-[#101010]/90 backdrop-blur-sm text-white font-mono text-xs px-3 py-1 rounded border border-white/10 shadow">
-                        {item.category}
-                      </span>
-                      <span className="bg-[#101010]/85 backdrop-blur-sm text-[#F26A21] font-mono text-xs font-bold px-2.5 py-1 rounded border border-[#F26A21]/30">
-                        0{idx + 1} / 0{totalItems}
-                      </span>
-                    </div>
-
-                    {/* Hover / Active Fullscreen Affordance */}
-                    {isCenter && (
-                      <div className="absolute inset-0 z-20 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
-                        <div className="px-4 py-2.5 bg-[#F26A21] text-white font-bold text-xs uppercase tracking-widest rounded shadow-lg flex items-center gap-2 transform group-hover:scale-105 transition-transform">
-                          <Eye className="w-4 h-4" /> Inspect Frame
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Quick Expand Corner Icon on Center Card */}
-                    {isCenter && (
-                      <div className="absolute bottom-3 right-3 z-20 sm:opacity-85 group-hover:opacity-100 transition-opacity pointer-events-none">
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-black/75 backdrop-blur-sm text-white text-[11px] font-medium border border-white/15">
-                          <Maximize2 className="w-3 h-3 text-[#F26A21]" />
-                          <span>Click to expand</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Compact, Balanced Caption & Description Footer */}
-                  <div className="px-5 py-4 sm:px-6 sm:py-5 bg-white dark:bg-neutral-900 flex flex-col justify-between">
-                    <div className="flex items-baseline justify-between gap-3 mb-1">
-                      <h3
-                        className={`font-display text-2xl sm:text-3xl tracking-wide transition-colors ${
-                          isCenter
-                            ? 'text-neutral-900 dark:text-neutral-50'
-                            : 'text-neutral-700 dark:text-neutral-300'
+                      {/* Complete, uncropped foreground artwork using object-fit: contain */}
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        loading="eager"
+                        draggable={false}
+                        onLoad={(e) => recordImageDimensions(item.id, e)}
+                        className={`relative z-10 w-full h-full object-contain object-center transition-transform duration-700 drop-shadow-[0_10px_28px_rgba(0,0,0,0.65)] ${
+                          isCenter ? 'group-hover:scale-[1.03]' : ''
                         }`}
-                      >
-                        {item.title}
-                      </h3>
-                      <span className="text-xs font-semibold uppercase tracking-widest text-[#F26A21] shrink-0">
-                        {item.category}
-                      </span>
-                    </div>
-                    <p className="text-neutral-700 dark:text-neutral-300 text-sm sm:text-base font-normal line-clamp-2">
-                      {item.description}
-                    </p>
-                  </div>
-                </motion.article>
-              );
-            })}
-          </div>
-        </div>
+                      />
 
-        {/* Carousel Controls & Pagination Indicators */}
-        <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6">
-          {/* Mobile Arrow Buttons + Pagination Dots */}
+                      {/* Subtle Bottom Scrim for Contrast */}
+                      <div className="absolute inset-x-0 bottom-0 h-20 z-10 bg-gradient-to-t from-black/65 via-black/20 to-transparent pointer-events-none" />
+
+                      {/* Category Badge & Frame Index */}
+                      <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
+                        <span className="bg-[#101010]/85 backdrop-blur-md text-white font-mono text-xs px-3 py-1 rounded border border-white/15 shadow">
+                          {item.category}
+                        </span>
+                        <span className="bg-[#101010]/85 backdrop-blur-md text-[#F26A21] font-mono text-xs font-bold px-2.5 py-1 rounded border border-[#F26A21]/35">
+                          0{idx + 1} / 0{totalItems}
+                        </span>
+                      </div>
+
+                      {/* Hover / Active Fullscreen Affordance */}
+                      {isCenter && (
+                        <div className="absolute inset-0 z-20 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
+                          <div className="px-4 py-2.5 bg-[#F26A21] text-white font-bold text-xs uppercase tracking-widest rounded shadow-lg flex items-center gap-2 transform group-hover:scale-105 transition-transform">
+                            <Eye className="w-4 h-4" /> Inspect Frame
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Quick Expand Corner Icon on Center Card */}
+                      {isCenter && (
+                        <div className="absolute bottom-3 right-3 z-20 sm:opacity-85 group-hover:opacity-100 transition-opacity pointer-events-none">
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-black/75 backdrop-blur-md text-white text-[11px] font-medium border border-white/15">
+                            <Maximize2 className="w-3 h-3 text-[#F26A21]" />
+                            <span>Click to expand</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Compact, Balanced Caption & Description Footer */}
+                    <div className="px-5 py-4 sm:px-6 sm:py-5 bg-white dark:bg-neutral-900 flex flex-col justify-between">
+                      <div className="flex items-baseline justify-between gap-3 mb-1">
+                        <h3
+                          className={`font-display text-2xl sm:text-3xl tracking-wide transition-colors ${
+                            isCenter
+                              ? 'text-neutral-900 dark:text-neutral-50'
+                              : 'text-neutral-700 dark:text-neutral-300'
+                          }`}
+                        >
+                          {item.title}
+                        </h3>
+                        <span className="text-xs font-semibold uppercase tracking-widest text-[#F26A21] shrink-0">
+                          {item.category}
+                        </span>
+                      </div>
+                      <p className="text-neutral-700 dark:text-neutral-300 text-sm sm:text-base font-normal line-clamp-2">
+                        {item.description}
+                      </p>
+                    </div>
+                  </motion.article>
+                );
+              })}
+            </div>
+          </div>
+        </ScrollReveal>
+
+        {/* Carousel Controls & Pagination Indicators — Selective Glassmorphism */}
+        <ScrollReveal
+          variant="fade-up"
+          delay={0.14}
+          className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6"
+        >
           <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={goPrev}
               aria-label="Previous frame"
-              className="sm:hidden flex items-center justify-center w-10 h-10 rounded-full bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 active:bg-[#F26A21] active:text-white transition-colors shadow-sm"
+              className="sm:hidden flex items-center justify-center w-10 h-10 rounded-full glass-control text-neutral-900 dark:text-white active:bg-[#F26A21] active:text-white active:scale-95 transition-all"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -502,7 +521,7 @@ export default function Gallery() {
             <div
               role="tablist"
               aria-label="Gallery slide indicators"
-              className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-white/70 dark:bg-neutral-900/70 backdrop-blur-sm border border-neutral-300/80 dark:border-neutral-800"
+              className="flex items-center gap-2.5 px-4 py-2 rounded-full glass-control"
             >
               {GALLERY_ITEMS.map((item, idx) => {
                 const isActive = idx === activeIndex;
@@ -528,12 +547,12 @@ export default function Gallery() {
               type="button"
               onClick={goNext}
               aria-label="Next frame"
-              className="sm:hidden flex items-center justify-center w-10 h-10 rounded-full bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 active:bg-[#F26A21] active:text-white transition-colors shadow-sm"
+              className="sm:hidden flex items-center justify-center w-10 h-10 rounded-full glass-control text-neutral-900 dark:text-white active:bg-[#F26A21] active:text-white active:scale-95 transition-all"
             >
               <ChevronRight className="w-5 h-5" />
             </button>
           </div>
-        </div>
+        </ScrollReveal>
       </div>
 
       {/* Dynamic Aspect-Ratio Fullscreen Lightbox Modal */}
@@ -562,7 +581,7 @@ export default function Gallery() {
                 type="button"
                 onClick={() => setActiveImage(null)}
                 aria-label="Close lightbox"
-                className="absolute top-3 right-3 z-30 p-2.5 rounded-full bg-black/80 text-white border border-white/15 hover:bg-[#F26A21] hover:border-[#F26A21] transition-colors cursor-pointer shadow-lg"
+                className="absolute top-3 right-3 z-30 p-2.5 rounded-full bg-black/80 backdrop-blur-md text-white border border-white/15 hover:bg-[#F26A21] hover:border-[#F26A21] active:scale-95 transition-all cursor-pointer shadow-lg"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -591,7 +610,7 @@ export default function Gallery() {
               </div>
 
               {/* Lightbox Metadata Bar */}
-              <div className="px-4 py-3.5 sm:px-6 sm:py-4 bg-neutral-900/95 border-t border-neutral-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="px-4 py-3.5 sm:px-6 sm:py-4 bg-neutral-900/95 backdrop-blur-md border-t border-neutral-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 mb-0.5">
                     <span className="text-[11px] uppercase tracking-widest text-[#F26A21] font-bold">
@@ -608,7 +627,7 @@ export default function Gallery() {
                 <button
                   type="button"
                   onClick={() => setActiveImage(null)}
-                  className="px-4 py-2 bg-[#F26A21] hover:bg-[#d55512] text-white text-xs font-bold uppercase tracking-wider rounded transition-colors whitespace-nowrap cursor-pointer shrink-0 self-end sm:self-center"
+                  className="px-4 py-2 bg-[#F26A21] hover:bg-[#d55512] active:scale-95 text-white text-xs font-bold uppercase tracking-wider rounded transition-all whitespace-nowrap cursor-pointer shrink-0 self-end sm:self-center"
                 >
                   Close View
                 </button>
