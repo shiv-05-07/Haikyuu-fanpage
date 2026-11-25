@@ -112,26 +112,32 @@ export default function Hero() {
           </motion.div>
         </motion.div>
 
-        {/* Right Column: Liquid Glass Element with hero-hero-hinata-spike_8c127c6c.jpg */}
+        {/* Right Column: Reliable local hero image */}
         <motion.div
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.8, delay: 0.3 }}
           className="lg:col-span-5 relative"
         >
-          <liquid-glass backdrop="/images/haikyuu/hero/hero-hero-hinata-spike_8c127c6c.jpg" style={{ width: '100%', height: '500px', display: 'block', borderRadius: '1rem', overflow: 'hidden' }}>
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-6">
+          <div className="relative w-full h-[360px] sm:h-[500px] rounded-2xl overflow-hidden border border-neutral-300 dark:border-neutral-700 shadow-2xl bg-neutral-900">
+            <img
+              src="/images/haikyuu/hero/hero-hero-hinata-spike.jpg"
+              alt="Shoyo Hinata leaping for a powerful volleyball spike"
+              className="absolute inset-0 w-full h-full object-cover object-center"
+              fetchPriority="high"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent flex flex-col justify-end p-6">
               <div className="text-xs uppercase tracking-widest text-[#F26A21] font-bold mb-1">
                 Chapter 01 · The Spring High
               </div>
               <p className="text-white text-sm font-medium italic">
                 &ldquo;Talent is something you make bloom. Instinct is something you polish.&rdquo;
               </p>
-              <button glass="" className="mt-4 px-4 py-2 bg-white/20 text-white font-bold text-xs uppercase rounded w-max">
+              <a href="#story" className="mt-4 px-4 py-2 bg-white/20 hover:bg-[#F26A21] text-white font-bold text-xs uppercase rounded w-max transition-colors">
                 View Monograph
-              </button>
+              </a>
             </div>
-          </liquid-glass>
+          </div>
         </motion.div>
 
       </div>

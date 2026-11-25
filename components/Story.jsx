@@ -67,7 +67,7 @@ export default function Story() {
           </div>
           <div className="rounded-lg overflow-hidden border border-neutral-900 dark:border-neutral-700 shadow-lg bg-neutral-900">
             <img
-              src="/images/haikyuu/story/story-little-giant-inspiration_c8cf5ec6.jpg"
+              src="/images/haikyuu/story/story-little-giant-inspiration.jpg"
               alt="Little Giant Inspiration"
               className="w-full h-[360px] object-cover hover:scale-105 transition-transform duration-500"
               referrerPolicy="no-referrer"
@@ -79,7 +79,7 @@ export default function Story() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center mb-20">
           <div className="order-2 md:order-1 rounded-lg overflow-hidden border border-neutral-900 dark:border-neutral-700 shadow-lg bg-neutral-900">
             <img
-              src="/images/haikyuu/story/story-hinata-kageyama-rivalry_e88ca0cc.jpg"
+              src="/images/haikyuu/story/story-hinata-kageyama-rivalry.jpg"
               alt="Hinata and Kageyama Rivalry"
               className="w-full h-[360px] object-cover hover:scale-105 transition-transform duration-500"
               referrerPolicy="no-referrer"
@@ -120,7 +120,7 @@ export default function Story() {
           </div>
           <div className="rounded-xl overflow-hidden border-2 border-neutral-900 dark:border-neutral-700 shadow-2xl bg-neutral-900">
             <img
-              src="/images/haikyuu/team/team-karasuno-team_9999a6fe.jpg"
+              src="/images/haikyuu/team/team-karasuno-team.jpg"
               alt="Karasuno Team"
               className="w-full h-[450px] sm:h-[550px] object-cover hover:scale-102 transition-transform duration-700"
               referrerPolicy="no-referrer"
