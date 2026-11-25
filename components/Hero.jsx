@@ -43,14 +43,15 @@ export default function Hero() {
             <span>Est. Spring High</span>
           </ScrollReveal>
 
-          {/* Main Headline with Left-to-Right Clip Reveal */}
-          <div className="mb-4">
+          {/* Main Headline: Big "FLY HIGH" Title above Japanese translation */}
+          <div className="mb-3 sm:mb-4">
             <HeadingReveal
               as="h1"
               primaryText="FLY"
-              accentText="HIGH."
+              accentText="HIGH"
               delay={0.12}
-              className="font-display text-7xl sm:text-8xl lg:text-9xl tracking-tight text-neutral-900 dark:text-neutral-50 leading-none"
+              alwaysVisible
+              className="font-display text-[4.5rem] sm:text-[7.5rem] lg:text-[9.5rem] xl:text-[10.5rem] tracking-tight text-neutral-900 dark:text-neutral-50 leading-[0.9]"
             />
           </div>
 

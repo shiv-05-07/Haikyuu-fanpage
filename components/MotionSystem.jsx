@@ -233,13 +233,15 @@ export function HeadingReveal({
   className = '',
   accentClassName = 'text-[#F26A21]',
   delay = 0,
+  alwaysVisible = false,
 }) {
   const prefersReducedMotion = usePrefersReducedMotion();
-  const { ref, isVisible } = useRepeatableInView({
+  const { ref, isVisible: inViewVisible } = useRepeatableInView({
     entryThreshold: 0.15,
-    disabled: prefersReducedMotion,
+    disabled: prefersReducedMotion || alwaysVisible,
   });
 
+  const isVisible = alwaysVisible || inViewVisible;
   const MotionHeading = motion[as] || motion.h2;
 
   if (prefersReducedMotion) {
@@ -301,7 +303,7 @@ export function HeadingReveal({
               delay: isVisible ? delay + 0.16 : 0,
               ease: MOTION_TOKENS.ease.cinematic,
             }}
-            className={`inline ${accentClassName}`}
+            className={`inline-block ${accentClassName}`}
           >
             {accentText}
           </motion.span>
