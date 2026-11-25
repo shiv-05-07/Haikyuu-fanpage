@@ -8,6 +8,7 @@ import {
   ScrollReveal,
   HeadingReveal,
   LeadTextReveal,
+  usePrefersReducedMotion,
 } from './MotionSystem';
 
 const ORBIT_PARTICLES = [
@@ -21,18 +22,120 @@ const ORBIT_PARTICLES = [
   { id: 8, top: '48%', left: '92%', size: 4, opacity: 0.3, duration: 5.3 },
 ];
 
+const VISIBLE_OFFSETS = [-3, -2, -1, 0, 1, 2, 3];
+
+/**
+ * Computes responsive asymmetric curved ribbon coordinates for each relative offset:
+ * - Left side (-2, -1): sits lower than center, curving gently upward toward the active frame.
+ * - Center (0): primary focal anchor, level, sharpest, highest z-index.
+ * - Right side (+1, +2): +1 rises slightly above center, then +2 curves gracefully downward.
+ */
+function getCurvedCardPose(offset, viewportWidth, prefersReducedMotion) {
+  const isSmallMobile = viewportWidth < 430;
+  const isMobile = viewportWidth < 640;
+  const isTablet = viewportWidth >= 640 && viewportWidth < 1024;
+
+  const rotFactor = prefersReducedMotion ? 0 : 1;
+
+  if (offset === 0) {
+    return {
+      x: '0%',
+      y: 0,
+      scale: 1,
+      rotate: 0,
+      rotateY: 0,
+      opacity: 1,
+      zIndex: 30,
+    };
+  }
+
+  if (offset === -1) {
+    return {
+      x: isSmallMobile ? '-44%' : isMobile ? '-47%' : isTablet ? '-53%' : '-57%',
+      y: isMobile ? 14 : isTablet ? 18 : 22,
+      scale: isMobile ? 0.84 : isTablet ? 0.84 : 0.85,
+      rotate: (isMobile ? -1.5 : isTablet ? -1.8 : -2.2) * rotFactor,
+      rotateY: (isMobile ? 2 : isTablet ? 3 : 4) * rotFactor,
+      opacity: isMobile ? 0.48 : isTablet ? 0.6 : 0.66,
+      zIndex: 20,
+    };
+  }
+
+  if (offset === 1) {
+    return {
+      x: isSmallMobile ? '44%' : isMobile ? '47%' : isTablet ? '52%' : '56%',
+      y: isMobile ? -14 : isTablet ? -20 : -24,
+      scale: isMobile ? 0.84 : isTablet ? 0.85 : 0.86,
+      rotate: (isMobile ? 1.4 : isTablet ? 1.6 : 1.8) * rotFactor,
+      rotateY: (isMobile ? -2 : isTablet ? -3 : -4) * rotFactor,
+      opacity: isMobile ? 0.5 : isTablet ? 0.62 : 0.7,
+      zIndex: 22,
+    };
+  }
+
+  if (offset === -2) {
+    return {
+      x: isSmallMobile ? '-82%' : isMobile ? '-86%' : isTablet ? '-92%' : '-102%',
+      y: isMobile ? 28 : isTablet ? 36 : 46,
+      scale: isMobile ? 0.71 : isTablet ? 0.72 : 0.73,
+      rotate: (isMobile ? -3 : isTablet ? -3.8 : -4.5) * rotFactor,
+      rotateY: (isMobile ? 3 : isTablet ? 4 : 5) * rotFactor,
+      opacity: isMobile ? 0.18 : isTablet ? 0.3 : 0.36,
+      zIndex: 10,
+    };
+  }
+
+  if (offset === 2) {
+    return {
+      x: isSmallMobile ? '82%' : isMobile ? '86%' : isTablet ? '92%' : '101%',
+      y: isMobile ? 14 : isTablet ? 16 : 20,
+      scale: isMobile ? 0.71 : isTablet ? 0.73 : 0.74,
+      rotate: (isMobile ? 3.2 : isTablet ? 4.2 : 4.8) * rotFactor,
+      rotateY: (isMobile ? -3 : isTablet ? -4 : -5) * rotFactor,
+      opacity: isMobile ? 0.18 : isTablet ? 0.3 : 0.36,
+      zIndex: 12,
+    };
+  }
+
+  if (offset <= -3) {
+    return {
+      x: isMobile ? '-120%' : '-136%',
+      y: isMobile ? 42 : 70,
+      scale: 0.64,
+      rotate: (isMobile ? -4.5 : -7) * rotFactor,
+      rotateY: 6 * rotFactor,
+      opacity: 0,
+      zIndex: 4,
+    };
+  }
+
+  return {
+    x: isMobile ? '120%' : '136%',
+    y: isMobile ? 36 : 58,
+    scale: 0.64,
+    rotate: (isMobile ? 4.5 : 7) * rotFactor,
+    rotateY: -6 * rotFactor,
+    opacity: 0,
+    zIndex: 4,
+  };
+}
+
 export default function Gallery() {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [virtualIndex, setVirtualIndex] = useState(0);
   const [activeImage, setActiveImage] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [imageRatios, setImageRatios] = useState({});
   const [viewport, setViewport] = useState({ width: 1280, height: 800 });
 
   const totalItems = GALLERY_ITEMS.length;
+  const activeIndex = ((virtualIndex % totalItems) + totalItems) % totalItems;
+  const prefersReducedMotion = usePrefersReducedMotion();
+
   const pointerStartX = useRef(null);
   const pointerStartY = useRef(null);
   const pointerDeltaX = useRef(0);
   const hasDraggedRef = useRef(false);
+  const [hasNavigated, setHasNavigated] = useState(false);
 
   // Track viewport size so the fullscreen viewer can dynamically fit any image aspect ratio
   useEffect(() => {
@@ -59,30 +162,44 @@ export default function Gallery() {
   }, []);
 
   const goNext = useCallback(() => {
-    setActiveIndex((prev) => (prev + 1) % totalItems);
-  }, [totalItems]);
-
-  const goPrev = useCallback(() => {
-    setActiveIndex((prev) => (prev - 1 + totalItems) % totalItems);
-  }, [totalItems]);
-
-  const goToSlide = useCallback((index) => {
-    setActiveIndex(index);
+    setHasNavigated(true);
+    setVirtualIndex((prev) => prev + 1);
   }, []);
 
-  // Keyboard navigation when lightbox is open or carousel is focused
+  const goPrev = useCallback(() => {
+    setHasNavigated(true);
+    setVirtualIndex((prev) => prev - 1);
+  }, []);
+
+  const goToSlide = useCallback(
+    (targetIdx) => {
+      setHasNavigated(true);
+      setVirtualIndex((prev) => {
+        const currentMod = ((prev % totalItems) + totalItems) % totalItems;
+        let delta = targetIdx - currentMod;
+        if (delta > totalItems / 2) delta -= totalItems;
+        if (delta <= -totalItems / 2) delta += totalItems;
+        return prev + delta;
+      });
+    },
+    [totalItems]
+  );
+
+  // Keyboard navigation when lightbox is open
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (activeImage) {
         if (e.key === 'Escape') {
           setActiveImage(null);
         } else if (e.key === 'ArrowRight') {
+          setHasNavigated(true);
           const nextIdx = (activeIndex + 1) % totalItems;
-          setActiveIndex(nextIdx);
+          setVirtualIndex((prev) => prev + 1);
           setActiveImage(GALLERY_ITEMS[nextIdx]);
         } else if (e.key === 'ArrowLeft') {
+          setHasNavigated(true);
           const prevIdx = (activeIndex - 1 + totalItems) % totalItems;
-          setActiveIndex(prevIdx);
+          setVirtualIndex((prev) => prev - 1);
           setActiveImage(GALLERY_ITEMS[prevIdx]);
         }
       }
@@ -90,13 +207,6 @@ export default function Gallery() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeImage, activeIndex, totalItems]);
-
-  const getRelativeOffset = (idx) => {
-    let diff = idx - activeIndex;
-    if (diff > totalItems / 2) diff -= totalItems;
-    if (diff <= -totalItems / 2) diff += totalItems;
-    return diff;
-  };
 
   // Touch & Mouse Drag Handlers (preserving vertical page scroll)
   const handleTouchStart = (e) => {
@@ -129,6 +239,11 @@ export default function Gallery() {
     pointerStartX.current = null;
     pointerStartY.current = null;
     pointerDeltaX.current = 0;
+    if (hasDraggedRef.current) {
+      setTimeout(() => {
+        hasDraggedRef.current = false;
+      }, 60);
+    }
   };
 
   const handleMouseDown = (e) => {
@@ -161,6 +276,11 @@ export default function Gallery() {
     pointerStartX.current = null;
     pointerDeltaX.current = 0;
     setIsDragging(false);
+    if (hasDraggedRef.current) {
+      setTimeout(() => {
+        hasDraggedRef.current = false;
+      }, 60);
+    }
   };
 
   const handleCardClick = (item, offset) => {
@@ -170,10 +290,12 @@ export default function Gallery() {
     }
     if (offset === 0) {
       setActiveImage(item);
-    } else if (offset === 1 || offset > 1) {
-      goNext();
-    } else if (offset === -1 || offset < -1) {
-      goPrev();
+    } else if (offset > 0) {
+      setHasNavigated(true);
+      setVirtualIndex((prev) => prev + offset);
+    } else if (offset < 0) {
+      setHasNavigated(true);
+      setVirtualIndex((prev) => prev + offset);
     }
   };
 
@@ -296,7 +418,7 @@ export default function Gallery() {
           />
         </div>
 
-        {/* Galaxy Orbital Horizontal Carousel wrapped in Repeatable ScrollReveal */}
+        {/* Asymmetric Curved Ribbon Carousel wrapped in Repeatable ScrollReveal */}
         <ScrollReveal variant="scale-up" delay={0.08}>
           <div
             role="region"
@@ -311,11 +433,21 @@ export default function Gallery() {
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
             onMouseLeave={handleMouseUp}
-            className={`relative w-full h-[500px] sm:h-[600px] md:h-[650px] lg:h-[700px] flex items-center justify-center select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] rounded-xl ${
+            className={`relative w-full h-[520px] sm:h-[630px] md:h-[680px] lg:h-[730px] flex items-center justify-center select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] rounded-xl ${
               isDragging ? 'cursor-grabbing' : 'cursor-grab'
             }`}
             style={{ touchAction: 'pan-y' }}
           >
+            {/* Subtle Theme-Aware Liquid-Glass Side Wings Framing the Curved Gallery */}
+            <div
+              aria-hidden="true"
+              className="gallery-glass-wing-left pointer-events-none absolute left-0 sm:left-2 lg:left-4 top-[18%] bottom-[10%] w-12 sm:w-36 md:w-52 lg:w-72 rounded-r-[64px] sm:rounded-r-[112px] rounded-l-2xl -rotate-2 z-[2] transition-colors duration-300"
+            />
+            <div
+              aria-hidden="true"
+              className="gallery-glass-wing-right pointer-events-none absolute right-0 sm:right-2 lg:right-4 top-[10%] bottom-[18%] w-12 sm:w-36 md:w-52 lg:w-72 rounded-l-[64px] sm:rounded-l-[112px] rounded-r-2xl rotate-2 z-[2] transition-colors duration-300"
+            />
+
             {/* Desktop & Tablet Previous Arrow — Selective Theme-Aware Glass Control */}
             <button
               type="button"
@@ -342,79 +474,59 @@ export default function Gallery() {
               <ChevronRight className="w-6 h-6" />
             </button>
 
-            {/* Carousel Track Cards */}
-            <div className="relative w-full h-full flex items-center justify-center overflow-visible">
-              {GALLERY_ITEMS.map((item, idx) => {
-                const offset = getRelativeOffset(idx);
+            {/* Carousel Track Cards (Keyed by Unwrapped Virtual Index for Continuous Wave Motion) */}
+            <div className="relative z-10 w-full h-full flex items-center justify-center overflow-visible">
+              {VISIBLE_OFFSETS.map((offset) => {
+                const vIdx = virtualIndex + offset;
+                const idx = ((vIdx % totalItems) + totalItems) % totalItems;
+                const item = GALLERY_ITEMS[idx];
+
                 const isCenter = offset === 0;
                 const isNeighbor = Math.abs(offset) === 1;
                 const isSecondaryNeighbor = Math.abs(offset) === 2;
 
-                // Calculate position, scale, and opacity for orbital depth effect
-                let translateX = '0%';
-                let scale = 1;
-                let opacity = 1;
-                let zIndex = 30;
-                let rotateY = 0;
-
-                if (offset === -1) {
-                  translateX = '-66%';
-                  scale = 0.82;
-                  opacity = 0.5;
-                  zIndex = 20;
-                  rotateY = 8;
-                } else if (offset === 1) {
-                  translateX = '66%';
-                  scale = 0.82;
-                  opacity = 0.5;
-                  zIndex = 20;
-                  rotateY = -8;
-                } else if (offset === -2) {
-                  translateX = '-115%';
-                  scale = 0.7;
-                  opacity = 0.16;
-                  zIndex = 10;
-                  rotateY = 14;
-                } else if (offset === 2) {
-                  translateX = '115%';
-                  scale = 0.7;
-                  opacity = 0.16;
-                  zIndex = 10;
-                  rotateY = -14;
-                } else if (Math.abs(offset) > 2) {
-                  translateX = offset < 0 ? '-140%' : '140%';
-                  scale = 0.65;
-                  opacity = 0;
-                  zIndex = 5;
-                }
+                const pose = getCurvedCardPose(
+                  offset,
+                  viewport.width,
+                  prefersReducedMotion
+                );
+                const entryPose =
+                  hasNavigated && Math.abs(offset) >= 2
+                    ? getCurvedCardPose(
+                        offset > 0 ? 3 : -3,
+                        viewport.width,
+                        prefersReducedMotion
+                      )
+                    : false;
 
                 return (
                   <motion.article
-                    key={item.id}
+                    key={vIdx}
                     aria-hidden={!isCenter}
-                    initial={false}
-                    animate={{
-                      x: translateX,
-                      scale,
-                      opacity,
-                      rotateY,
-                      zIndex,
-                    }}
-                    transition={{
-                      type: 'spring',
-                      stiffness: 260,
-                      damping: 28,
-                      mass: 0.9,
-                    }}
+                    initial={entryPose}
+                    animate={pose}
+                    transition={
+                      prefersReducedMotion
+                        ? { duration: 0.01 }
+                        : {
+                            type: 'spring',
+                            stiffness: 210,
+                            damping: 26,
+                            mass: 0.95,
+                          }
+                    }
                     onClick={() => handleCardClick(item, offset)}
                     style={{
                       transformStyle: 'preserve-3d',
-                      pointerEvents: isCenter || isNeighbor || isSecondaryNeighbor ? 'auto' : 'none',
+                      pointerEvents:
+                        isCenter || isNeighbor || isSecondaryNeighbor
+                          ? 'auto'
+                          : 'none',
                     }}
                     className={`absolute w-[90vw] sm:w-[82vw] md:w-[76vw] max-w-[390px] sm:max-w-[640px] md:max-w-[760px] lg:max-w-[880px] rounded-xl bg-white dark:bg-neutral-900 border transition-colors overflow-hidden flex flex-col ${
                       isCenter
                         ? 'border-[#F26A21] dark:border-[#F26A21] shadow-[0_24px_65px_-15px_rgba(242,106,33,0.32),0_14px_35px_-10px_rgba(0,0,0,0.3)] cursor-pointer'
-                        : 'border-neutral-300 dark:border-neutral-800 shadow-md hover:opacity-80 cursor-pointer'
+                        : 'border-neutral-300 dark:border-neutral-800 shadow-md hover:opacity-85 cursor-pointer'
                     }`}
                   >
                     {/* Substantially Enlarged Image Display Area with Layered Composition */}

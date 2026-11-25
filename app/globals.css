@@ -84,15 +84,56 @@
   border-color: var(--glass-border-accent);
 }
 
+/* Gallery Curved Liquid-Glass Side Wings (Theme-Aware, Restrained Framing) */
+.gallery-glass-wing-left,
+.gallery-glass-wing-right {
+  background: linear-gradient(
+    135deg,
+    rgba(248, 245, 238, 0.72) 0%,
+    rgba(239, 234, 222, 0.42) 100%
+  );
+  border: 1px solid rgba(24, 24, 24, 0.08);
+  box-shadow: 0 12px 34px -18px rgba(20, 18, 14, 0.14);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+}
+
+.dark .gallery-glass-wing-left,
+.dark .gallery-glass-wing-right {
+  background: linear-gradient(
+    135deg,
+    rgba(30, 30, 30, 0.68) 0%,
+    rgba(16, 16, 16, 0.44) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.65);
+}
+
+/* Viewport-Aware Mobile Modal Sizing with dvh Fallback & Scroll Containment */
+.modal-viewport-panel {
+  max-height: calc(100vh - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  overscroll-behavior: contain;
+}
+
+.modal-scroll-region {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 @supports not ((backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px))) {
   .glass-surface,
   .glass-surface-elevated,
-  .glass-control {
+  .glass-control,
+  .gallery-glass-wing-left,
+  .gallery-glass-wing-right {
     background-color: #F5F2EA;
   }
   .dark .glass-surface,
   .dark .glass-surface-elevated,
-  .dark .glass-control {
+  .dark .glass-control,
+  .dark .gallery-glass-wing-left,
+  .dark .gallery-glass-wing-right {
     background-color: #161616;
   }
 }

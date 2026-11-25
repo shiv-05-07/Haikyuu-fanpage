@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { motion, useScroll, useTransform, useReducedMotion } from 'motion/react';
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
+import { motion, useScroll, useTransform } from 'motion/react';
 
 /**
  * Centralized Motion Design Tokens
@@ -29,12 +29,31 @@ export const MOTION_TOKENS = {
   },
 };
 
+function subscribeReducedMotion(callback) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+  mql.addEventListener('change', callback);
+  return () => mql.removeEventListener('change', callback);
+}
+
+function getReducedMotionSnapshot() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function getReducedMotionServerSnapshot() {
+  return false;
+}
+
 /**
- * Hook to detect prefers-reduced-motion safely with SSR support.
+ * Hook to detect prefers-reduced-motion safely with SSR & hydration support.
  */
 export function usePrefersReducedMotion() {
-  const prefersReduced = useReducedMotion();
-  return Boolean(prefersReduced);
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot
+  );
 }
 
 /**
