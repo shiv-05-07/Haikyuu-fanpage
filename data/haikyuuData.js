@@ -150,7 +150,7 @@ export const RIVALRIES = [
     description: 'The legendary matchup between two perennial rivals who could never meet on the national stage in official tournament play until Spring High Nationals. Rooted in their coaches’ enduring bond.',
     keyMoment: 'The epic rally at Nationals where Hinata and Kenma exchanged breathless smiles, realizing volleyball was more fun than they ever imagined.',
     colorTheme: 'from-[#F26A21] to-[#D92B2B]',
-    image: '/images/haikyuu/rivalries/rivalries-karasuno-vs-nekoma.jpg'
+    image: '/assets/aistudio/01_karasuno_vs_nekoma_d2ad5be3.png'
   },
   {
     id: 'aobajohsai',
@@ -160,7 +160,7 @@ export const RIVALRIES = [
     description: 'Led by the Grand King Tooru Oikawa, Seijoh represents refined teamwork, complete spatial awareness, and devastatingly lethal jump serves that tested Karasuno’s resilience.',
     keyMoment: 'The heart-stopping Interhigh and Spring High prefecture qualifiers where Karasuno finally broke Seijoh’s defensive wall in grueling three-set thrillers.',
     colorTheme: 'from-[#1E3A8A] to-[#3B82F6]',
-    image: '/images/haikyuu/rivalries/rivalries-karasuno-vs-aobajosai.jpg'
+    image: '/assets/aistudio/02_karasuno_vs_aoba_johsai_2bcab3ef.png'
   },
   {
     id: 'shiratorizawa',
@@ -170,7 +170,7 @@ export const RIVALRIES = [
     description: 'A clash of philosophies: Ushijima’s brute left-handed powerhouse spikes representing absolute individual might versus Karasuno’s interconnected swarm of unpredictable crows.',
     keyMoment: 'Tsukishima’s brilliant read block shutting down Ushijima in the fifth set, paving the way for Karasuno’s historic triumph to reach Nationals.',
     colorTheme: 'from-[#7C3AED] to-[#4F46E5]',
-    image: '/images/haikyuu/rivalries/rivalries-karasuno-vs-shiratorizawa.jpg'
+    image: '/assets/aistudio/03_karasuno_vs_shiratorizawa_8f71ed89.png'
   },
   {
     id: 'inarizaki',
@@ -180,7 +180,7 @@ export const RIVALRIES = [
     description: 'Facing the powerhouse school featuring the Atsumu and Osamu Miya twin quick attack and relentless crowd pressure during the second round of Nationals.',
     keyMoment: 'Hinata successfully executing a flying mid-air receive, turning defense into immediate offense and stunning the national giants.',
     colorTheme: 'from-[#0F172A] to-[#B45309]',
-    image: '/images/haikyuu/rivalries/rivalries-karasuno-vs-inarizaki.jpg'
+    image: '/assets/aistudio/04_karasuno_vs_inarizaki_00038768.png'
   }
 ];
 
