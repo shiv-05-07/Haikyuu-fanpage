@@ -96,6 +96,9 @@
   box-shadow: 0 12px 34px -18px rgba(20, 18, 14, 0.14);
   backdrop-filter: blur(10px) saturate(120%);
   -webkit-backdrop-filter: blur(10px) saturate(120%);
+  contain: layout paint style;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
 }
 
 .dark .gallery-glass-wing-left,
@@ -107,6 +110,31 @@
   );
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.65);
+}
+
+/* Compositor-thread floating animation for gallery orbital particles */
+@keyframes galleryOrbitFloat {
+  0%, 100% {
+    transform: translate3d(0, -6px, 0);
+    opacity: var(--orbit-op-min, 0.24);
+  }
+  50% {
+    transform: translate3d(0, 6px, 0);
+    opacity: var(--orbit-op-max, 0.4);
+  }
+}
+
+.gallery-orbit-particle {
+  animation: galleryOrbitFloat var(--orbit-duration, 5.5s) ease-in-out infinite;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-orbit-particle {
+    animation: none;
+    opacity: var(--orbit-op-max, 0.35);
+  }
 }
 
 /* Viewport-Aware Mobile Modal Sizing with dvh Fallback & Scroll Containment */

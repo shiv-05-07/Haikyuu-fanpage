@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, memo } from 'react';
 import { GALLERY_ITEMS } from '@/data/haikyuuData';
 import { X, Eye, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useMotionValue, animate } from 'motion/react';
 import {
   ScrollReveal,
   HeadingReveal,
@@ -22,7 +22,16 @@ const ORBIT_PARTICLES = [
   { id: 8, top: '48%', left: '92%', size: 4, opacity: 0.3, duration: 5.3 },
 ];
 
-const VISIBLE_OFFSETS = [-3, -2, -1, 0, 1, 2, 3];
+const SLOT_IDS = [0, 1, 2, 3, 4, 5, 6];
+
+const CARD_SPRING = {
+  type: 'spring',
+  stiffness: 210,
+  damping: 26,
+  mass: 0.95,
+};
+
+const INSTANT_TRANSITION = { duration: 0 };
 
 /**
  * Computes responsive asymmetric curved ribbon coordinates for each relative offset:
@@ -36,94 +45,292 @@ function getCurvedCardPose(offset, viewportWidth, prefersReducedMotion) {
   const isTablet = viewportWidth >= 640 && viewportWidth < 1024;
 
   const rotFactor = prefersReducedMotion ? 0 : 1;
+  // On mobile (< 640px), omit imperceptible 2-3deg rotateY so cards stay fast 2D GPU affine layers
+  const rotYFactor = isMobile || prefersReducedMotion ? 0 : 1;
 
   if (offset === 0) {
     return {
-      x: '0%',
-      y: 0,
-      scale: 1,
-      rotate: 0,
-      rotateY: 0,
-      opacity: 1,
+      pose: {
+        x: '0%',
+        y: 0,
+        scale: 1,
+        rotate: 0,
+        rotateY: 0,
+        opacity: 1,
+      },
       zIndex: 30,
     };
   }
 
   if (offset === -1) {
     return {
-      x: isSmallMobile ? '-44%' : isMobile ? '-47%' : isTablet ? '-53%' : '-57%',
-      y: isMobile ? 14 : isTablet ? 18 : 22,
-      scale: isMobile ? 0.84 : isTablet ? 0.84 : 0.85,
-      rotate: (isMobile ? -1.5 : isTablet ? -1.8 : -2.2) * rotFactor,
-      rotateY: (isMobile ? 2 : isTablet ? 3 : 4) * rotFactor,
-      opacity: isMobile ? 0.48 : isTablet ? 0.6 : 0.66,
+      pose: {
+        x: isSmallMobile ? '-44%' : isMobile ? '-47%' : isTablet ? '-53%' : '-57%',
+        y: isMobile ? 14 : isTablet ? 18 : 22,
+        scale: isMobile ? 0.84 : isTablet ? 0.84 : 0.85,
+        rotate: (isMobile ? -1.5 : isTablet ? -1.8 : -2.2) * rotFactor,
+        rotateY: (isTablet ? 3 : 4) * rotYFactor,
+        opacity: isMobile ? 0.48 : isTablet ? 0.6 : 0.66,
+      },
       zIndex: 20,
     };
   }
 
   if (offset === 1) {
     return {
-      x: isSmallMobile ? '44%' : isMobile ? '47%' : isTablet ? '52%' : '56%',
-      y: isMobile ? -14 : isTablet ? -20 : -24,
-      scale: isMobile ? 0.84 : isTablet ? 0.85 : 0.86,
-      rotate: (isMobile ? 1.4 : isTablet ? 1.6 : 1.8) * rotFactor,
-      rotateY: (isMobile ? -2 : isTablet ? -3 : -4) * rotFactor,
-      opacity: isMobile ? 0.5 : isTablet ? 0.62 : 0.7,
+      pose: {
+        x: isSmallMobile ? '44%' : isMobile ? '47%' : isTablet ? '52%' : '56%',
+        y: isMobile ? -14 : isTablet ? -20 : -24,
+        scale: isMobile ? 0.84 : isTablet ? 0.85 : 0.86,
+        rotate: (isMobile ? 1.4 : isTablet ? 1.6 : 1.8) * rotFactor,
+        rotateY: (isTablet ? -3 : -4) * rotYFactor,
+        opacity: isMobile ? 0.5 : isTablet ? 0.62 : 0.7,
+      },
       zIndex: 22,
     };
   }
 
   if (offset === -2) {
     return {
-      x: isSmallMobile ? '-82%' : isMobile ? '-86%' : isTablet ? '-92%' : '-102%',
-      y: isMobile ? 28 : isTablet ? 36 : 46,
-      scale: isMobile ? 0.71 : isTablet ? 0.72 : 0.73,
-      rotate: (isMobile ? -3 : isTablet ? -3.8 : -4.5) * rotFactor,
-      rotateY: (isMobile ? 3 : isTablet ? 4 : 5) * rotFactor,
-      opacity: isMobile ? 0.18 : isTablet ? 0.3 : 0.36,
+      pose: {
+        x: isSmallMobile ? '-82%' : isMobile ? '-86%' : isTablet ? '-92%' : '-102%',
+        y: isMobile ? 28 : isTablet ? 36 : 46,
+        scale: isMobile ? 0.71 : isTablet ? 0.72 : 0.73,
+        rotate: (isMobile ? -3 : isTablet ? -3.8 : -4.5) * rotFactor,
+        rotateY: (isTablet ? 4 : 5) * rotYFactor,
+        opacity: isMobile ? 0.18 : isTablet ? 0.3 : 0.36,
+      },
       zIndex: 10,
     };
   }
 
   if (offset === 2) {
     return {
-      x: isSmallMobile ? '82%' : isMobile ? '86%' : isTablet ? '92%' : '101%',
-      y: isMobile ? 14 : isTablet ? 16 : 20,
-      scale: isMobile ? 0.71 : isTablet ? 0.73 : 0.74,
-      rotate: (isMobile ? 3.2 : isTablet ? 4.2 : 4.8) * rotFactor,
-      rotateY: (isMobile ? -3 : isTablet ? -4 : -5) * rotFactor,
-      opacity: isMobile ? 0.18 : isTablet ? 0.3 : 0.36,
+      pose: {
+        x: isSmallMobile ? '82%' : isMobile ? '86%' : isTablet ? '92%' : '101%',
+        y: isMobile ? 14 : isTablet ? 16 : 20,
+        scale: isMobile ? 0.71 : isTablet ? 0.73 : 0.74,
+        rotate: (isMobile ? 3.2 : isTablet ? 4.2 : 4.8) * rotFactor,
+        rotateY: (isTablet ? -4 : -5) * rotYFactor,
+        opacity: isMobile ? 0.18 : isTablet ? 0.3 : 0.36,
+      },
       zIndex: 12,
     };
   }
 
   if (offset <= -3) {
     return {
-      x: isMobile ? '-120%' : '-136%',
-      y: isMobile ? 42 : 70,
-      scale: 0.64,
-      rotate: (isMobile ? -4.5 : -7) * rotFactor,
-      rotateY: 6 * rotFactor,
-      opacity: 0,
+      pose: {
+        x: isMobile ? '-120%' : '-136%',
+        y: isMobile ? 42 : 70,
+        scale: 0.64,
+        rotate: (isMobile ? -4.5 : -7) * rotFactor,
+        rotateY: 6 * rotYFactor,
+        opacity: 0,
+      },
       zIndex: 4,
     };
   }
 
   return {
-    x: isMobile ? '120%' : '136%',
-    y: isMobile ? 36 : 58,
-    scale: 0.64,
-    rotate: (isMobile ? 4.5 : 7) * rotFactor,
-    rotateY: -6 * rotFactor,
-    opacity: 0,
+    pose: {
+      x: isMobile ? '120%' : '136%',
+      y: isMobile ? 36 : 58,
+      scale: 0.64,
+      rotate: (isMobile ? 4.5 : 7) * rotFactor,
+      rotateY: -6 * rotYFactor,
+      opacity: 0,
+    },
     zIndex: 4,
   };
 }
 
+/**
+ * Isolated static & CSS-composited galaxy/orbital background.
+ * Uses pure radial-gradient falloff (avoiding a 580-860px blur-3xl pass over glass wings)
+ * and GPU-only CSS keyframes instead of 8 JS animation loops.
+ */
+const OrbitAtmosphere = memo(function OrbitAtmosphere() {
+  return (
+    <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center">
+      {/* Soft Radial Aura Glow (naturally feathered multi-stop gradient, zero blur filter pass) */}
+      <div
+        className="w-[640px] sm:w-[920px] h-[640px] sm:h-[920px] rounded-full opacity-55 dark:opacity-40 transition-opacity duration-700"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(242,106,33,0.18) 0%, rgba(242,106,33,0.08) 36%, rgba(242,106,33,0.02) 58%, transparent 74%)',
+        }}
+      />
+
+      {/* Outer Orbital Ring */}
+      <div className="absolute w-[360px] sm:w-[760px] lg:w-[1080px] h-[240px] sm:h-[420px] lg:h-[520px] rounded-full border border-neutral-900/10 dark:border-white/10 -rotate-6" />
+
+      {/* Inner Dashed Orbital Ring */}
+      <div className="absolute w-[310px] sm:w-[620px] lg:w-[880px] h-[195px] sm:h-[340px] lg:h-[420px] rounded-full border border-dashed border-[#F26A21]/25 dark:border-[#F26A21]/30 rotate-3" />
+
+      {/* Restrained Floating Orbital Particles (Compositor-Only CSS Animation) */}
+      {ORBIT_PARTICLES.map((particle) => (
+        <span
+          key={particle.id}
+          className="gallery-orbit-particle absolute rounded-full bg-[#F26A21]"
+          style={{
+            top: particle.top,
+            left: particle.left,
+            width: `${particle.size}px`,
+            height: `${particle.size}px`,
+            boxShadow: '0 0 10px rgba(242, 106, 33, 0.45)',
+            '--orbit-duration': `${particle.duration}s`,
+            '--orbit-op-min': particle.opacity * 0.7,
+            '--orbit-op-max': particle.opacity,
+          }}
+        />
+      ))}
+    </div>
+  );
+});
+
+/**
+ * Memoized Gallery Card Slot.
+ * Stays mounted in a fixed 7-slot DOM pool to eliminate mount/unmount & image re-decode stutters.
+ */
+const GalleryCard = memo(function GalleryCard({
+  item,
+  idx,
+  totalItems,
+  offset,
+  pose,
+  zIndex,
+  instantSnap,
+  prefersReducedMotion,
+  onSelectCard,
+  onImageLoad,
+}) {
+  const isCenter = offset === 0;
+  const isInteractive = Math.abs(offset) <= 2;
+
+  const transition =
+    instantSnap || prefersReducedMotion ? INSTANT_TRANSITION : CARD_SPRING;
+
+  return (
+    <motion.article
+      aria-hidden={!isCenter}
+      initial={false}
+      animate={pose}
+      transition={transition}
+      onClick={() => onSelectCard(item, offset)}
+      style={{
+        zIndex,
+        pointerEvents: isInteractive ? 'auto' : 'none',
+        backfaceVisibility: 'hidden',
+        WebkitBackfaceVisibility: 'hidden',
+        willChange: Math.abs(offset) <= 2 ? 'transform, opacity' : 'auto',
+      }}
+      className={`absolute w-[90vw] sm:w-[82vw] md:w-[76vw] max-w-[390px] sm:max-w-[640px] md:max-w-[760px] lg:max-w-[880px] rounded-xl bg-white dark:bg-neutral-900 border overflow-hidden flex flex-col ${
+        isCenter
+          ? 'border-[#F26A21] dark:border-[#F26A21] shadow-[0_24px_65px_-15px_rgba(242,106,33,0.32),0_14px_35px_-10px_rgba(0,0,0,0.3)] cursor-pointer'
+          : 'border-neutral-300 dark:border-neutral-800 shadow-md hover:opacity-85 cursor-pointer'
+      }`}
+    >
+      {/* Substantially Enlarged Image Display Area with Isolated GPU Layer */}
+      <div
+        className="relative isolate h-[340px] sm:h-[440px] md:h-[490px] lg:h-[540px] bg-neutral-950 overflow-hidden group flex items-center justify-center"
+        style={{ contain: 'layout paint' }}
+      >
+        {/* Softly blurred, enlarged background layer promoted to its own GPU layer */}
+        <img
+          src={item.image}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          draggable={false}
+          style={{ transform: 'translate3d(0, 0, 0) scale(1.1)' }}
+          className="absolute inset-0 w-full h-full object-cover object-center blur-xl brightness-[0.45] saturate-125 opacity-90 pointer-events-none select-none"
+        />
+        {/* Subtle ambient radial vignette */}
+        <div className="absolute inset-0 bg-black/15 pointer-events-none" />
+
+        {/* Complete, uncropped foreground artwork using object-fit: contain */}
+        <img
+          src={item.image}
+          alt={item.title}
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          onLoad={(e) => onImageLoad(item.id, e)}
+          className={`relative z-10 w-full h-full object-contain object-center transition-transform duration-700 drop-shadow-[0_10px_28px_rgba(0,0,0,0.65)] ${
+            isCenter ? 'group-hover:scale-[1.03]' : ''
+          }`}
+        />
+
+        {/* Subtle Bottom Scrim for Contrast */}
+        <div className="absolute inset-x-0 bottom-0 h-20 z-10 bg-gradient-to-t from-black/65 via-black/20 to-transparent pointer-events-none" />
+
+        {/* Category Badge & Frame Index (Live backdrop-blur reserved for active center card) */}
+        <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
+          <span
+            className={`text-white font-mono text-xs px-3 py-1 rounded border border-white/15 shadow ${
+              isCenter ? 'bg-[#101010]/85 backdrop-blur-md' : 'bg-[#101010]/90'
+            }`}
+          >
+            {item.category}
+          </span>
+          <span
+            className={`text-[#F26A21] font-mono text-xs font-bold px-2.5 py-1 rounded border border-[#F26A21]/35 ${
+              isCenter ? 'bg-[#101010]/85 backdrop-blur-md' : 'bg-[#101010]/90'
+            }`}
+          >
+            0{idx + 1} / 0{totalItems}
+          </span>
+        </div>
+
+        {/* Hover / Active Fullscreen Affordance */}
+        {isCenter && (
+          <div className="absolute inset-0 z-20 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
+            <div className="px-4 py-2.5 bg-[#F26A21] text-white font-bold text-xs uppercase tracking-widest rounded shadow-lg flex items-center gap-2 transform group-hover:scale-105 transition-transform">
+              <Eye className="w-4 h-4" /> Inspect Frame
+            </div>
+          </div>
+        )}
+
+        {/* Quick Expand Corner Icon on Center Card */}
+        {isCenter && (
+          <div className="absolute bottom-3 right-3 z-20 sm:opacity-85 group-hover:opacity-100 transition-opacity pointer-events-none">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-black/75 backdrop-blur-md text-white text-[11px] font-medium border border-white/15">
+              <Maximize2 className="w-3 h-3 text-[#F26A21]" />
+              <span>Click to expand</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Compact, Balanced Caption & Description Footer */}
+      <div className="px-5 py-4 sm:px-6 sm:py-5 bg-white dark:bg-neutral-900 flex flex-col justify-between">
+        <div className="flex items-baseline justify-between gap-3 mb-1">
+          <h3
+            className={`font-display text-2xl sm:text-3xl tracking-wide ${
+              isCenter
+                ? 'text-neutral-900 dark:text-neutral-50'
+                : 'text-neutral-700 dark:text-neutral-300'
+            }`}
+          >
+            {item.title}
+          </h3>
+          <span className="text-xs font-semibold uppercase tracking-widest text-[#F26A21] shrink-0">
+            {item.category}
+          </span>
+        </div>
+        <p className="text-neutral-700 dark:text-neutral-300 text-sm sm:text-base font-normal line-clamp-2">
+          {item.description}
+        </p>
+      </div>
+    </motion.article>
+  );
+});
+
 export default function Gallery() {
-  const [virtualIndex, setVirtualIndex] = useState(0);
+  const [{ current: virtualIndex, prev: prevVirtualIndex }, setVirtualNav] =
+    useState({ current: 0, prev: 0 });
   const [activeImage, setActiveImage] = useState(null);
-  const [isDragging, setIsDragging] = useState(false);
   const [imageRatios, setImageRatios] = useState({});
   const [viewport, setViewport] = useState({ width: 1280, height: 800 });
 
@@ -131,29 +338,47 @@ export default function Gallery() {
   const activeIndex = ((virtualIndex % totalItems) + totalItems) % totalItems;
   const prefersReducedMotion = usePrefersReducedMotion();
 
+  const carouselRegionRef = useRef(null);
   const pointerStartX = useRef(null);
   const pointerStartY = useRef(null);
   const pointerDeltaX = useRef(0);
+  const isMouseDraggingRef = useRef(false);
   const hasDraggedRef = useRef(false);
-  const [hasNavigated, setHasNavigated] = useState(false);
+  const activeImageRef = useRef(null);
+  const imageRatiosRef = useRef({});
+  const dragOffsetX = useMotionValue(0);
 
-  // Track viewport size so the fullscreen viewer can dynamically fit any image aspect ratio
+  useEffect(() => {
+    activeImageRef.current = activeImage;
+  }, [activeImage]);
+
+  // Track viewport width (and height only when lightbox is open or width changes)
+  // so mobile URL-bar scroll resizing never forces gallery re-renders
   useEffect(() => {
     const updateViewport = () => {
-      setViewport({
-        width: window.innerWidth,
-        height: window.innerHeight,
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      setViewport((prev) => {
+        if (prev.width === nextW && !activeImageRef.current) {
+          return prev;
+        }
+        if (prev.width === nextW && prev.height === nextH) {
+          return prev;
+        }
+        return { width: nextW, height: nextH };
       });
     };
     updateViewport();
-    window.addEventListener('resize', updateViewport);
+    window.addEventListener('resize', updateViewport, { passive: true });
     return () => window.removeEventListener('resize', updateViewport);
   }, []);
 
   const recordImageDimensions = useCallback((id, e) => {
+    if (imageRatiosRef.current[id]) return;
     const img = e.currentTarget;
     if (img && img.naturalWidth && img.naturalHeight) {
       const ratio = img.naturalWidth / img.naturalHeight;
+      imageRatiosRef.current[id] = ratio;
       setImageRatios((prev) => {
         if (prev[id] && Math.abs(prev[id] - ratio) < 0.01) return prev;
         return { ...prev, [id]: ratio };
@@ -162,24 +387,32 @@ export default function Gallery() {
   }, []);
 
   const goNext = useCallback(() => {
-    setHasNavigated(true);
-    setVirtualIndex((prev) => prev + 1);
+    setVirtualNav((state) => ({
+      prev: state.current,
+      current: state.current + 1,
+    }));
   }, []);
 
   const goPrev = useCallback(() => {
-    setHasNavigated(true);
-    setVirtualIndex((prev) => prev - 1);
+    setVirtualNav((state) => ({
+      prev: state.current,
+      current: state.current - 1,
+    }));
   }, []);
 
   const goToSlide = useCallback(
     (targetIdx) => {
-      setHasNavigated(true);
-      setVirtualIndex((prev) => {
-        const currentMod = ((prev % totalItems) + totalItems) % totalItems;
+      setVirtualNav((state) => {
+        const currentMod =
+          ((state.current % totalItems) + totalItems) % totalItems;
         let delta = targetIdx - currentMod;
         if (delta > totalItems / 2) delta -= totalItems;
         if (delta <= -totalItems / 2) delta += totalItems;
-        return prev + delta;
+        if (delta === 0) return state;
+        return {
+          prev: state.current,
+          current: state.current + delta,
+        };
       });
     },
     [totalItems]
@@ -187,28 +420,43 @@ export default function Gallery() {
 
   // Keyboard navigation when lightbox is open
   useEffect(() => {
+    if (!activeImage) return undefined;
     const handleKeyDown = (e) => {
-      if (activeImage) {
-        if (e.key === 'Escape') {
-          setActiveImage(null);
-        } else if (e.key === 'ArrowRight') {
-          setHasNavigated(true);
-          const nextIdx = (activeIndex + 1) % totalItems;
-          setVirtualIndex((prev) => prev + 1);
-          setActiveImage(GALLERY_ITEMS[nextIdx]);
-        } else if (e.key === 'ArrowLeft') {
-          setHasNavigated(true);
-          const prevIdx = (activeIndex - 1 + totalItems) % totalItems;
-          setVirtualIndex((prev) => prev - 1);
-          setActiveImage(GALLERY_ITEMS[prevIdx]);
-        }
+      if (e.key === 'Escape') {
+        setActiveImage(null);
+      } else if (e.key === 'ArrowRight') {
+        const nextIdx = (activeIndex + 1) % totalItems;
+        setVirtualNav((state) => ({
+          prev: state.current,
+          current: state.current + 1,
+        }));
+        setActiveImage(GALLERY_ITEMS[nextIdx]);
+      } else if (e.key === 'ArrowLeft') {
+        const prevIdx = (activeIndex - 1 + totalItems) % totalItems;
+        setVirtualNav((state) => ({
+          prev: state.current,
+          current: state.current - 1,
+        }));
+        setActiveImage(GALLERY_ITEMS[prevIdx]);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeImage, activeIndex, totalItems]);
 
-  // Touch & Mouse Drag Handlers (preserving vertical page scroll)
+  const snapDragTrackBack = useCallback(() => {
+    if (prefersReducedMotion) {
+      dragOffsetX.set(0);
+    } else {
+      animate(dragOffsetX, 0, {
+        type: 'spring',
+        stiffness: 340,
+        damping: 32,
+      });
+    }
+  }, [dragOffsetX, prefersReducedMotion]);
+
+  // Touch & Mouse Drag Handlers (zero React state updates during pointer movement)
   const handleTouchStart = (e) => {
     if (!e.touches || e.touches.length === 0) return;
     pointerStartX.current = e.touches[0].clientX;
@@ -218,24 +466,35 @@ export default function Gallery() {
   };
 
   const handleTouchMove = (e) => {
-    if (pointerStartX.current === null || !e.touches || e.touches.length === 0) return;
+    if (
+      pointerStartX.current === null ||
+      !e.touches ||
+      e.touches.length === 0
+    ) {
+      return;
+    }
     const dx = e.touches[0].clientX - pointerStartX.current;
     const dy = e.touches[0].clientY - pointerStartY.current;
-    // Only count as horizontal drag if horizontal delta exceeds vertical delta
-    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12) {
+    // Only engage horizontal drag feedback when horizontal delta leads vertical scroll
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
       hasDraggedRef.current = true;
       pointerDeltaX.current = dx;
+      if (!prefersReducedMotion) {
+        const clamped = Math.max(-90, Math.min(90, dx * 0.42));
+        dragOffsetX.set(clamped);
+      }
     }
   };
 
   const handleTouchEnd = () => {
-    if (pointerStartX.current !== null && Math.abs(pointerDeltaX.current) > 45) {
+    if (pointerStartX.current !== null && Math.abs(pointerDeltaX.current) > 42) {
       if (pointerDeltaX.current < 0) {
         goNext();
       } else {
         goPrev();
       }
     }
+    snapDragTrackBack();
     pointerStartX.current = null;
     pointerStartY.current = null;
     pointerDeltaX.current = 0;
@@ -247,25 +506,37 @@ export default function Gallery() {
   };
 
   const handleMouseDown = (e) => {
-    // Only primary mouse button
     if (e.button !== 0) return;
     pointerStartX.current = e.clientX;
     pointerDeltaX.current = 0;
     hasDraggedRef.current = false;
-    setIsDragging(true);
+    isMouseDraggingRef.current = true;
+    if (carouselRegionRef.current) {
+      carouselRegionRef.current.classList.remove('cursor-grab');
+      carouselRegionRef.current.classList.add('cursor-grabbing');
+    }
   };
 
   const handleMouseMove = (e) => {
-    if (!isDragging || pointerStartX.current === null) return;
+    if (!isMouseDraggingRef.current || pointerStartX.current === null) return;
     const dx = e.clientX - pointerStartX.current;
     pointerDeltaX.current = dx;
     if (Math.abs(dx) > 10) {
       hasDraggedRef.current = true;
+      if (!prefersReducedMotion) {
+        const clamped = Math.max(-90, Math.min(90, dx * 0.35));
+        dragOffsetX.set(clamped);
+      }
     }
   };
 
   const handleMouseUp = () => {
-    if (!isDragging) return;
+    if (!isMouseDraggingRef.current) return;
+    isMouseDraggingRef.current = false;
+    if (carouselRegionRef.current) {
+      carouselRegionRef.current.classList.remove('cursor-grabbing');
+      carouselRegionRef.current.classList.add('cursor-grab');
+    }
     if (Math.abs(pointerDeltaX.current) > 50) {
       if (pointerDeltaX.current < 0) {
         goNext();
@@ -273,9 +544,9 @@ export default function Gallery() {
         goPrev();
       }
     }
+    snapDragTrackBack();
     pointerStartX.current = null;
     pointerDeltaX.current = 0;
-    setIsDragging(false);
     if (hasDraggedRef.current) {
       setTimeout(() => {
         hasDraggedRef.current = false;
@@ -283,21 +554,20 @@ export default function Gallery() {
     }
   };
 
-  const handleCardClick = (item, offset) => {
+  const handleCardClick = useCallback((item, offset) => {
     if (hasDraggedRef.current) {
       hasDraggedRef.current = false;
       return;
     }
     if (offset === 0) {
       setActiveImage(item);
-    } else if (offset > 0) {
-      setHasNavigated(true);
-      setVirtualIndex((prev) => prev + offset);
-    } else if (offset < 0) {
-      setHasNavigated(true);
-      setVirtualIndex((prev) => prev + offset);
+    } else if (offset !== 0) {
+      setVirtualNav((state) => ({
+        prev: state.current,
+        current: state.current + offset,
+      }));
     }
-  };
+  }, []);
 
   const handleCarouselKeyDown = (e) => {
     if (e.key === 'ArrowRight') {
@@ -323,7 +593,10 @@ export default function Gallery() {
     const verticalMargin = isMobile ? 24 : 56;
 
     const maxAvailW = Math.min(viewport.width - horizontalMargin, 1280);
-    const maxAvailH = Math.max(viewport.height - captionReserve - verticalMargin, 260);
+    const maxAvailH = Math.max(
+      viewport.height - captionReserve - verticalMargin,
+      260
+    );
 
     let fitW = maxAvailW;
     let fitH = fitW / ratio;
@@ -333,8 +606,9 @@ export default function Gallery() {
       fitW = fitH * ratio;
     }
 
-    // Ensure comfortable minimum width for the caption footer while matching image aspect ratio
-    const minCardWidth = isMobile ? Math.min(280, maxAvailW) : Math.min(380, maxAvailW);
+    const minCardWidth = isMobile
+      ? Math.min(280, maxAvailW)
+      : Math.min(380, maxAvailW);
     return {
       width: Math.round(Math.max(fitW, minCardWidth)),
       imageHeight: Math.round(fitH),
@@ -352,46 +626,7 @@ export default function Gallery() {
       <div className="absolute inset-0 bg-halftone opacity-10 pointer-events-none" />
 
       {/* Galaxy / Orbital Atmosphere Layer */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center">
-        {/* Soft Radial Aura Glow */}
-        <div
-          className="w-[580px] sm:w-[860px] h-[580px] sm:h-[860px] rounded-full opacity-35 dark:opacity-25 blur-3xl transition-opacity duration-700"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(242,106,33,0.22) 0%, rgba(242,106,33,0.06) 45%, transparent 72%)',
-          }}
-        />
-
-        {/* Outer Orbital Ring */}
-        <div className="absolute w-[360px] sm:w-[760px] lg:w-[1080px] h-[240px] sm:h-[420px] lg:h-[520px] rounded-full border border-neutral-900/10 dark:border-white/10 -rotate-6" />
-
-        {/* Inner Dashed Orbital Ring */}
-        <div className="absolute w-[310px] sm:w-[620px] lg:w-[880px] h-[195px] sm:h-[340px] lg:h-[420px] rounded-full border border-dashed border-[#F26A21]/25 dark:border-[#F26A21]/30 rotate-3" />
-
-        {/* Restrained Floating Orbital Particles */}
-        {ORBIT_PARTICLES.map((particle) => (
-          <motion.span
-            key={particle.id}
-            animate={{
-              y: [-6, 6, -6],
-              opacity: [particle.opacity * 0.7, particle.opacity, particle.opacity * 0.7],
-            }}
-            transition={{
-              duration: particle.duration,
-              repeat: Infinity,
-              ease: 'easeInOut',
-            }}
-            className="absolute rounded-full bg-[#F26A21]"
-            style={{
-              top: particle.top,
-              left: particle.left,
-              width: `${particle.size}px`,
-              height: `${particle.size}px`,
-              boxShadow: '0 0 10px rgba(242, 106, 33, 0.45)',
-            }}
-          />
-        ))}
-      </div>
+      <OrbitAtmosphere />
 
       <div className="max-w-7xl mx-auto relative z-10">
         {/* Section Header */}
@@ -421,6 +656,7 @@ export default function Gallery() {
         {/* Asymmetric Curved Ribbon Carousel wrapped in Repeatable ScrollReveal */}
         <ScrollReveal variant="scale-up" delay={0.08}>
           <div
+            ref={carouselRegionRef}
             role="region"
             aria-roledescription="carousel"
             aria-label="Frames That Live Forever visual gallery"
@@ -429,13 +665,12 @@ export default function Gallery() {
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
             onMouseLeave={handleMouseUp}
-            className={`relative w-full h-[520px] sm:h-[630px] md:h-[680px] lg:h-[730px] flex items-center justify-center select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] rounded-xl ${
-              isDragging ? 'cursor-grabbing' : 'cursor-grab'
-            }`}
+            className="relative w-full h-[520px] sm:h-[630px] md:h-[680px] lg:h-[730px] flex items-center justify-center select-none cursor-grab focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] rounded-xl"
             style={{ touchAction: 'pan-y' }}
           >
             {/* Subtle Theme-Aware Liquid-Glass Side Wings Framing the Curved Gallery */}
@@ -474,143 +709,47 @@ export default function Gallery() {
               <ChevronRight className="w-6 h-6" />
             </button>
 
-            {/* Carousel Track Cards (Keyed by Unwrapped Virtual Index for Continuous Wave Motion) */}
-            <div className="relative z-10 w-full h-full flex items-center justify-center overflow-visible">
-              {VISIBLE_OFFSETS.map((offset) => {
+            {/* Carousel Track Cards (Fixed 7-Slot Pool + GPU Drag Track) */}
+            <motion.div
+              style={{ x: dragOffsetX }}
+              className="relative z-10 w-full h-full flex items-center justify-center overflow-visible"
+            >
+              {SLOT_IDS.map((slotId) => {
+                const delta = (((slotId - virtualIndex) % 7) + 7) % 7;
+                const offset = delta > 3 ? delta - 7 : delta;
                 const vIdx = virtualIndex + offset;
+
+                const prevDelta = (((slotId - prevVirtualIndex) % 7) + 7) % 7;
+                const prevOffset = prevDelta > 3 ? prevDelta - 7 : prevDelta;
+                const prevVIdx = prevVirtualIndex + prevOffset;
+
+                const instantSnap = vIdx !== prevVIdx;
                 const idx = ((vIdx % totalItems) + totalItems) % totalItems;
                 const item = GALLERY_ITEMS[idx];
 
-                const isCenter = offset === 0;
-                const isNeighbor = Math.abs(offset) === 1;
-                const isSecondaryNeighbor = Math.abs(offset) === 2;
-
-                const pose = getCurvedCardPose(
+                const { pose, zIndex } = getCurvedCardPose(
                   offset,
                   viewport.width,
                   prefersReducedMotion
                 );
-                const entryPose =
-                  hasNavigated && Math.abs(offset) >= 2
-                    ? getCurvedCardPose(
-                        offset > 0 ? 3 : -3,
-                        viewport.width,
-                        prefersReducedMotion
-                      )
-                    : false;
 
                 return (
-                  <motion.article
-                    key={vIdx}
-                    aria-hidden={!isCenter}
-                    initial={entryPose}
-                    animate={pose}
-                    transition={
-                      prefersReducedMotion
-                        ? { duration: 0.01 }
-                        : {
-                            type: 'spring',
-                            stiffness: 210,
-                            damping: 26,
-                            mass: 0.95,
-                          }
-                    }
-                    onClick={() => handleCardClick(item, offset)}
-                    style={{
-                      transformStyle: 'preserve-3d',
-                      pointerEvents:
-                        isCenter || isNeighbor || isSecondaryNeighbor
-                          ? 'auto'
-                          : 'none',
-                    }}
-                    className={`absolute w-[90vw] sm:w-[82vw] md:w-[76vw] max-w-[390px] sm:max-w-[640px] md:max-w-[760px] lg:max-w-[880px] rounded-xl bg-white dark:bg-neutral-900 border transition-colors overflow-hidden flex flex-col ${
-                      isCenter
-                        ? 'border-[#F26A21] dark:border-[#F26A21] shadow-[0_24px_65px_-15px_rgba(242,106,33,0.32),0_14px_35px_-10px_rgba(0,0,0,0.3)] cursor-pointer'
-                        : 'border-neutral-300 dark:border-neutral-800 shadow-md hover:opacity-85 cursor-pointer'
-                    }`}
-                  >
-                    {/* Substantially Enlarged Image Display Area with Layered Composition */}
-                    <div className="relative h-[340px] sm:h-[440px] md:h-[490px] lg:h-[540px] bg-neutral-950 overflow-hidden group flex items-center justify-center">
-                      {/* Softly blurred, enlarged background layer so any aspect ratio fills the frame harmoniously */}
-                      <img
-                        src={item.image}
-                        alt=""
-                        aria-hidden="true"
-                        draggable={false}
-                        className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-xl brightness-[0.45] saturate-125 opacity-90 pointer-events-none select-none"
-                      />
-                      {/* Subtle ambient radial vignette */}
-                      <div className="absolute inset-0 bg-black/15 pointer-events-none" />
-
-                      {/* Complete, uncropped foreground artwork using object-fit: contain */}
-                      <img
-                        src={item.image}
-                        alt={item.title}
-                        loading="eager"
-                        draggable={false}
-                        onLoad={(e) => recordImageDimensions(item.id, e)}
-                        className={`relative z-10 w-full h-full object-contain object-center transition-transform duration-700 drop-shadow-[0_10px_28px_rgba(0,0,0,0.65)] ${
-                          isCenter ? 'group-hover:scale-[1.03]' : ''
-                        }`}
-                      />
-
-                      {/* Subtle Bottom Scrim for Contrast */}
-                      <div className="absolute inset-x-0 bottom-0 h-20 z-10 bg-gradient-to-t from-black/65 via-black/20 to-transparent pointer-events-none" />
-
-                      {/* Category Badge & Frame Index */}
-                      <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
-                        <span className="bg-[#101010]/85 backdrop-blur-md text-white font-mono text-xs px-3 py-1 rounded border border-white/15 shadow">
-                          {item.category}
-                        </span>
-                        <span className="bg-[#101010]/85 backdrop-blur-md text-[#F26A21] font-mono text-xs font-bold px-2.5 py-1 rounded border border-[#F26A21]/35">
-                          0{idx + 1} / 0{totalItems}
-                        </span>
-                      </div>
-
-                      {/* Hover / Active Fullscreen Affordance */}
-                      {isCenter && (
-                        <div className="absolute inset-0 z-20 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
-                          <div className="px-4 py-2.5 bg-[#F26A21] text-white font-bold text-xs uppercase tracking-widest rounded shadow-lg flex items-center gap-2 transform group-hover:scale-105 transition-transform">
-                            <Eye className="w-4 h-4" /> Inspect Frame
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Quick Expand Corner Icon on Center Card */}
-                      {isCenter && (
-                        <div className="absolute bottom-3 right-3 z-20 sm:opacity-85 group-hover:opacity-100 transition-opacity pointer-events-none">
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-black/75 backdrop-blur-md text-white text-[11px] font-medium border border-white/15">
-                            <Maximize2 className="w-3 h-3 text-[#F26A21]" />
-                            <span>Click to expand</span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Compact, Balanced Caption & Description Footer */}
-                    <div className="px-5 py-4 sm:px-6 sm:py-5 bg-white dark:bg-neutral-900 flex flex-col justify-between">
-                      <div className="flex items-baseline justify-between gap-3 mb-1">
-                        <h3
-                          className={`font-display text-2xl sm:text-3xl tracking-wide transition-colors ${
-                            isCenter
-                              ? 'text-neutral-900 dark:text-neutral-50'
-                              : 'text-neutral-700 dark:text-neutral-300'
-                          }`}
-                        >
-                          {item.title}
-                        </h3>
-                        <span className="text-xs font-semibold uppercase tracking-widest text-[#F26A21] shrink-0">
-                          {item.category}
-                        </span>
-                      </div>
-                      <p className="text-neutral-700 dark:text-neutral-300 text-sm sm:text-base font-normal line-clamp-2">
-                        {item.description}
-                      </p>
-                    </div>
-                  </motion.article>
+                  <GalleryCard
+                    key={slotId}
+                    item={item}
+                    idx={idx}
+                    totalItems={totalItems}
+                    offset={offset}
+                    pose={pose}
+                    zIndex={zIndex}
+                    instantSnap={instantSnap}
+                    prefersReducedMotion={prefersReducedMotion}
+                    onSelectCard={handleCardClick}
+                    onImageLoad={recordImageDimensions}
+                  />
                 );
               })}
-            </div>
+            </motion.div>
           </div>
         </ScrollReveal>
 
@@ -711,11 +850,13 @@ export default function Gallery() {
                   src={activeImage.image}
                   alt=""
                   aria-hidden="true"
+                  decoding="async"
                   className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl brightness-[0.3] opacity-70 pointer-events-none"
                 />
                 <img
                   src={activeImage.image}
                   alt={activeImage.title}
+                  decoding="async"
                   onLoad={(e) => recordImageDimensions(activeImage.id, e)}
                   className="relative z-10 w-full h-full object-contain object-center"
                 />
