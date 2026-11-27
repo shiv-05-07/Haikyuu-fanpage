@@ -190,49 +190,49 @@ export const TIMELINE = [
     title: 'The Spark of Flight',
     date: 'Junior High School Era',
     description: 'Shoyo Hinata catches a glimpse of a tiny volleyball player soaring through the television screen—dubbed the "Little Giant"—igniting an unquenchable passion for the game.',
-    image: '/images/haikyuu/timeline/timeline-01-inspiration.jpg'
+    image: '/assets/aistudio/spark_of_flight_994edd94.png'
   },
   {
     phase: 'Chapter 2',
     title: 'The King of the Court Clash',
     date: 'Junior High Prefectural Tournament',
     description: 'Playing with a makeshift team of friends, Hinata faces genius setter Tobio Kageyama. Despite a crushing defeat, Hinata vows to surpass Kageyama on the court.',
-    image: '/images/haikyuu/timeline/timeline-02-first-rivalry.jpg'
+    image: '/assets/aistudio/king_of_court_clash_515706c0.png'
   },
   {
     phase: 'Chapter 3',
     title: 'Landing at Karasuno High',
     date: 'Spring Term Admission',
     description: 'Hinata enrolls at Karasuno High, eager to join the volleyball club. To his absolute shock, Tobio Kageyama stands in the very same club gym.',
-    image: '/images/haikyuu/timeline/timeline-03-karasuno-join.jpg'
+    image: '/assets/aistudio/karasuno-high_0b3b5f3e.png'
   },
   {
     phase: 'Chapter 4',
     title: 'The Birth of the Freak Quick',
     date: 'Internal Practice Match',
     description: 'Initially at odds, Hinata and Kageyama forge an unprecedented symbiotic trust. Kageyama harnesses Hinata’s explosive jump with pinpoint blind sets, creating the legendary Freak Quick.',
-    image: '/images/haikyuu/timeline/timeline-04-training-camp.jpg'
+    image: '/assets/aistudio/birth_of_quick_freak_e36ed78c.png'
   },
   {
     phase: 'Chapter 5',
     title: 'The Fallen Crows Re-Soar',
     date: 'Interhigh Preliminaries',
     description: 'Veterans Daichi, Sugawara, and Asahi reunite on the court alongside fierce newcomers Nishinoya, Tanaka, and Tsukishima, breathing new life into the legendary Karasuno name.',
-    image: '/images/haikyuu/timeline/timeline-05-interhigh.jpg'
+    image: '/assets/aistudio/fallen_crows_resoar_1cb85940.png'
   },
   {
     phase: 'Chapter 6',
     title: 'Conquering Shiratorizawa',
     date: 'Spring High Representative Finals',
     description: 'In an epic five-set war against prefectural titans Shiratorizawa, Karasuno triumphs through collective grit, securing their long-awaited ticket to Nationals.',
-    image: '/images/haikyuu/timeline/timeline-06-shiratorizawa.jpg'
+    image: '/assets/aistudio/conquering_shiratorizawa_5e15285b.png'
   },
   {
     phase: 'Chapter 7',
     title: 'The National Stage & The Dumpster Battle',
     date: 'All-Japan Volleyball Tournament',
     description: 'Karasuno battles through elite national opponents, culminating in the historic Dumpster Battle against Nekoma High at Tokyo Metropolitan Gymnasium.',
-    image: '/images/haikyuu/timeline/timeline-07-dumpster-battle.jpg'
+    image: '/assets/aistudio/nationalstage_dumpster_battle_26039ed7.png'
   }
 ];
 
