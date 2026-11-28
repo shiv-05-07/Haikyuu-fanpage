@@ -18,10 +18,10 @@ import {
 } from './MotionSystem';
 
 /**
- * Explicit Interaction States (Section 6):
+ * Explicit Interaction States:
  *
  * - EXPLORING:            Sphere exploration mode (progress = 0). Hinata's preview is in focus initially.
- * - CHARACTER_SETTLING:   Sphere rotation has stopped on a character; verifying genuine settle & image readiness.
+ * - CHARACTER_SETTLING:   Sphere rotation has stopped on a character; preparing & decoding atomic asset pair in staging buffer.
  * - REVEALING_ARTWORK:    Progress animates continuously from current p -> 1 (Preview expands -> Artwork emerges via rectangular mask).
  * - ARTWORK_ACTIVE:       Complete expanded 3:4 character poster is fully visible (progress = 1).
  * - REVERSING_TO_PREVIEW: Progress animates continuously from current p -> 0 (Artwork mask contracts -> Preview revealed underneath -> Folds back into sphere).
@@ -52,6 +52,10 @@ const FORWARD_DURATION_MOBILE_MS = 700;
 const REVERSE_DURATION_DESKTOP_MS = 560;
 const REVERSE_DURATION_MOBILE_MS = 500;
 
+// Bounded decoded Image retention to avoid excessive mobile memory pressure
+const MAX_CACHED_CHARACTERS_DESKTOP = 16;
+const MAX_CACHED_CHARACTERS_MOBILE = 6;
+
 const clamp = (val, min, max) => Math.min(max, Math.max(min, val));
 
 const smoothstep = (edge0, edge1, x) => {
@@ -65,77 +69,335 @@ const easeInOutCubic = (t) =>
   t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 /**
- * Module-level deduplicated image readiness cache.
- * Guarantees both preview and artwork images are loaded and decoded before a character
- * becomes visually active in the transition layer, preventing black or empty frames.
+ * Character-ID-keyed asset readiness cache.
+ * Associates preview and artwork readiness + decoding status with each stable character ID,
+ * avoids duplicate network requests, evicts failed promises so retries work cleanly,
+ * and caps retained decoded Image instances on mobile.
  */
-const imageLoadPromises = new Map();
-const imageReadyUrls = new Set();
+const characterAssetCache = new Map();
+let cacheAccessCounter = 0;
 
-function preloadSingleImage(url) {
-  if (!url || typeof window === 'undefined') {
+function resolveAbsoluteUrl(url) {
+  if (!url || typeof window === 'undefined') return url || '';
+  try {
+    return new URL(url, window.location.href).href;
+  } catch {
+    return url;
+  }
+}
+
+function getOrCreateCacheEntry(character) {
+  if (!character?.id) return null;
+  let entry = characterAssetCache.get(character.id);
+  if (
+    !entry ||
+    entry.previewUrl !== character.previewImage ||
+    entry.artworkUrl !== character.artworkImage
+  ) {
+    entry = {
+      charId: character.id,
+      previewUrl: character.previewImage,
+      artworkUrl: character.artworkImage,
+      previewReady: false,
+      artworkReady: false,
+      previewDecoded: false,
+      artworkDecoded: false,
+      previewPromise: null,
+      artworkPromise: null,
+      previewImg: null,
+      artworkImg: null,
+      lastUsed: ++cacheAccessCounter,
+    };
+    characterAssetCache.set(character.id, entry);
+  } else {
+    entry.lastUsed = ++cacheAccessCounter;
+  }
+  return entry;
+}
+
+function pruneCharacterAssetCache(isMobile, protectedCharId) {
+  const maxEntries = isMobile
+    ? MAX_CACHED_CHARACTERS_MOBILE
+    : MAX_CACHED_CHARACTERS_DESKTOP;
+
+  let retainedCount = 0;
+  for (const entry of characterAssetCache.values()) {
+    if (entry.artworkImg || entry.previewImg) {
+      retainedCount += 1;
+    }
+  }
+  if (retainedCount <= maxEntries) return;
+
+  const evictable = Array.from(characterAssetCache.values())
+    .filter(
+      (entry) =>
+        entry.charId !== protectedCharId &&
+        (entry.artworkImg || entry.previewImg)
+    )
+    .sort((a, b) => a.lastUsed - b.lastUsed);
+
+  let toDrop = retainedCount - maxEntries;
+  for (const entry of evictable) {
+    if (toDrop <= 0) break;
+    entry.previewImg = null;
+    entry.artworkImg = null;
+    entry.previewReady = false;
+    entry.artworkReady = false;
+    entry.previewDecoded = false;
+    entry.artworkDecoded = false;
+    entry.previewPromise = null;
+    entry.artworkPromise = null;
+    toDrop -= 1;
+  }
+}
+
+function preloadAssetSlot(entry, kind) {
+  if (!entry || typeof window === 'undefined') {
     return Promise.resolve(false);
   }
-  if (imageReadyUrls.has(url)) {
+  const url = kind === 'preview' ? entry.previewUrl : entry.artworkUrl;
+  if (!url) return Promise.resolve(false);
+
+  const readyKey = kind === 'preview' ? 'previewReady' : 'artworkReady';
+  const decodedKey = kind === 'preview' ? 'previewDecoded' : 'artworkDecoded';
+  const promiseKey = kind === 'preview' ? 'previewPromise' : 'artworkPromise';
+  const imgKey = kind === 'preview' ? 'previewImg' : 'artworkImg';
+
+  if (entry[readyKey] && entry[decodedKey] && entry[imgKey]) {
+    entry.lastUsed = ++cacheAccessCounter;
     return Promise.resolve(true);
   }
-  const existing = imageLoadPromises.get(url);
-  if (existing) {
-    return existing;
+  if (entry[promiseKey]) {
+    return entry[promiseKey];
   }
 
   const promise = new Promise((resolve) => {
     const img = new Image();
     img.decoding = 'async';
-    const finalize = (ok) => {
-      if (ok) {
-        imageReadyUrls.add(url);
+
+    const fail = () => {
+      entry[readyKey] = false;
+      entry[decodedKey] = false;
+      entry[imgKey] = null;
+      // Never permanently cache failed promises so subsequent attempts can recover
+      if (entry[promiseKey] === promise) {
+        entry[promiseKey] = null;
       }
-      resolve(ok);
+      resolve(false);
     };
+
+    const succeed = (decoded) => {
+      if (img.naturalWidth <= 0) {
+        fail();
+        return;
+      }
+      entry[readyKey] = true;
+      entry[decodedKey] = decoded;
+      entry[imgKey] = img;
+      entry.lastUsed = ++cacheAccessCounter;
+      resolve(true);
+    };
+
     img.onload = () => {
       if (typeof img.decode === 'function') {
         img
           .decode()
-          .then(() => finalize(true))
-          .catch(() => finalize(true));
+          .then(() => succeed(true))
+          .catch(() => succeed(img.naturalWidth > 0));
       } else {
-        finalize(true);
+        succeed(true);
       }
     };
-    img.onerror = () => finalize(false);
+
+    img.onerror = fail;
     img.src = url;
   });
 
-  imageLoadPromises.set(url, promise);
+  entry[promiseKey] = promise;
   return promise;
 }
 
-function preloadCharacterAssets(character) {
+function preloadCharacterAssets(character, isMobile = false) {
   if (!character) return Promise.resolve(false);
+  const entry = getOrCreateCacheEntry(character);
+  if (!entry) return Promise.resolve(false);
+
   return Promise.all([
-    preloadSingleImage(character.previewImage),
-    preloadSingleImage(character.artworkImage),
-  ]).then(([prevOk, artOk]) => Boolean(prevOk && artOk));
+    preloadAssetSlot(entry, 'preview'),
+    preloadAssetSlot(entry, 'artwork'),
+  ]).then(([prevOk, artOk]) => {
+    pruneCharacterAssetCache(isMobile, character.id);
+    return Boolean(prevOk && artOk);
+  });
 }
 
-function isCharacterPairReady(character) {
-  if (!character) return false;
-  return (
-    imageReadyUrls.has(character.previewImage) &&
-    imageReadyUrls.has(character.artworkImage)
-  );
-}
-
-function preloadCharacterWithNeighbors(index) {
+function preloadCharacterWithNeighbors(index, isMobile = false) {
   if (!CHARACTERS.length) return;
   const total = CHARACTERS.length;
   const norm = ((index % total) + total) % total;
   const prev = (norm - 1 + total) % total;
   const next = (norm + 1) % total;
-  preloadCharacterAssets(CHARACTERS[norm]);
-  preloadCharacterAssets(CHARACTERS[prev]);
-  preloadCharacterAssets(CHARACTERS[next]);
+
+  // Always prioritize active character first, then immediate neighbors
+  preloadCharacterAssets(CHARACTERS[norm], isMobile).then(() => {
+    preloadCharacterAssets(CHARACTERS[prev], isMobile);
+    preloadCharacterAssets(CHARACTERS[next], isMobile);
+  });
+}
+
+/**
+ * Loads and decodes a specific URL directly on a mounted DOM <img> element inside
+ * a double-buffered slot, guaranteeing the actual rendered element has finished
+ * decoding the target character's bitmap before the slot is ever flipped visible.
+ *
+ * Uses a monotonic per-element load sequence (`dataset.loadSeq`) so rapid navigation
+ * invalidates stale onload/onerror/decode completions cleanly.
+ */
+function loadAndDecodeDomImg(imgEl, url, charId, altText) {
+  if (!imgEl || !url || !charId) {
+    return Promise.resolve(false);
+  }
+
+  const resolvedHref = resolveAbsoluteUrl(url);
+
+  // Fast path: this exact DOM <img> element already holds the verified, decoded bitmap for this character
+  if (
+    imgEl.dataset.decodedUrl === url &&
+    imgEl.dataset.charId === charId &&
+    imgEl.complete &&
+    imgEl.naturalWidth > 0 &&
+    (!imgEl.currentSrc || imgEl.currentSrc === resolvedHref)
+  ) {
+    if (altText !== undefined && imgEl.alt !== altText) {
+      imgEl.alt = altText;
+    }
+    return Promise.resolve(true);
+  }
+
+  const seq = String((Number(imgEl.dataset.loadSeq) || 0) + 1);
+  imgEl.dataset.loadSeq = seq;
+  imgEl.dataset.pendingUrl = url;
+  imgEl.dataset.pendingCharId = charId;
+
+  const isCurrent = () => imgEl.dataset.loadSeq === seq;
+
+  const finishDecode = () => {
+    if (!isCurrent()) return Promise.resolve(false);
+    if (
+      !imgEl.complete ||
+      imgEl.naturalWidth <= 0 ||
+      (imgEl.currentSrc && imgEl.currentSrc !== resolvedHref)
+    ) {
+      return Promise.resolve(false);
+    }
+
+    const commitMeta = () => {
+      if (!isCurrent()) return false;
+      if (
+        imgEl.naturalWidth <= 0 ||
+        (imgEl.currentSrc && imgEl.currentSrc !== resolvedHref)
+      ) {
+        return false;
+      }
+      imgEl.dataset.decodedUrl = url;
+      imgEl.dataset.charId = charId;
+      if (altText !== undefined) {
+        imgEl.alt = altText;
+      }
+      return true;
+    };
+
+    if (typeof imgEl.decode === 'function') {
+      return imgEl
+        .decode()
+        .then(() => commitMeta())
+        .catch(() => commitMeta());
+    }
+    return Promise.resolve(commitMeta());
+  };
+
+  return new Promise((resolve) => {
+    const cleanup = () => {
+      imgEl.removeEventListener('load', onLoad);
+      imgEl.removeEventListener('error', onError);
+    };
+
+    const onLoad = () => {
+      cleanup();
+      if (!isCurrent()) {
+        resolve(false);
+        return;
+      }
+      finishDecode().then(resolve);
+    };
+
+    const onError = () => {
+      cleanup();
+      if (isCurrent()) {
+        delete imgEl.dataset.decodedUrl;
+        delete imgEl.dataset.charId;
+      }
+      resolve(false);
+    };
+
+    const currentAttrSrc = imgEl.getAttribute('src');
+
+    // Case 1: The element already has this exact src attribute assigned
+    if (currentAttrSrc === url) {
+      if (imgEl.complete) {
+        if (
+          imgEl.naturalWidth > 0 &&
+          (!imgEl.currentSrc || imgEl.currentSrc === resolvedHref)
+        ) {
+          finishDecode().then(resolve);
+          return;
+        }
+        // Previously failed load on same URL — retry cleanly
+        delete imgEl.dataset.decodedUrl;
+        delete imgEl.dataset.charId;
+        imgEl.addEventListener('load', onLoad);
+        imgEl.addEventListener('error', onError);
+        imgEl.removeAttribute('src');
+        imgEl.src = url;
+        return;
+      }
+      // Currently loading this exact URL — wait for its load/error event
+      imgEl.addEventListener('load', onLoad);
+      imgEl.addEventListener('error', onError);
+      return;
+    }
+
+    // Case 2: Assigning a new src to this staging <img> element.
+    // Clear prior readiness markers and ALWAYS await the browser's load/decode for the new URL
+    // (never trust a stale imgEl.complete from the previous image!).
+    delete imgEl.dataset.decodedUrl;
+    delete imgEl.dataset.charId;
+    imgEl.addEventListener('load', onLoad);
+    imgEl.addEventListener('error', onError);
+    imgEl.src = url;
+
+    // Only allow synchronous completion if currentSrc already matches the NEW resolved URL
+    if (
+      imgEl.complete &&
+      imgEl.naturalWidth > 0 &&
+      imgEl.currentSrc === resolvedHref
+    ) {
+      cleanup();
+      finishDecode().then(resolve);
+    }
+  });
+}
+
+function isDomImgReadyForCharacter(imgEl, url, charId) {
+  if (!imgEl || !url || !charId) return false;
+  const resolvedHref = resolveAbsoluteUrl(url);
+  return (
+    imgEl.dataset.decodedUrl === url &&
+    imgEl.dataset.charId === charId &&
+    imgEl.complete &&
+    imgEl.naturalWidth > 0 &&
+    (!imgEl.currentSrc || imgEl.currentSrc === resolvedHref)
+  );
 }
 
 function subscribeTheme(callback) {
@@ -204,9 +466,11 @@ export default function CharacterArchive() {
   const [activeCharacterId, setActiveCharacterId] = useState(
     DEFAULT_CHARACTER?.id || DEFAULT_CHARACTER_ID
   );
-  // displayedCharacter is locked for the transition layer and only updated at progress === 0 after assets are ready
+  // displayedCharacter is atomically committed ONLY after its double-buffered DOM images are decoded
   const [displayedCharacter, setDisplayedCharacter] =
     useState(DEFAULT_CHARACTER);
+  // Double-buffer active slot index (0 or 1); the opposite slot acts as the hidden staging buffer
+  const [activeSlot, setActiveSlot] = useState(0);
   const [isMoving, setIsMoving] = useState(false);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 
@@ -221,6 +485,19 @@ export default function CharacterArchive() {
   const artworkLayerRef = useRef(null);
   const windowBorderRef = useRef(null);
 
+  // Double-Buffered DOM <img> Refs (Slot 0 = Buffer A, Slot 1 = Buffer B)
+  const previewSlot0Ref = useRef(null);
+  const previewSlot1Ref = useRef(null);
+  const artworkSlot0Ref = useRef(null);
+  const artworkSlot1Ref = useRef(null);
+
+  // Buffer Slot Synchronization Refs
+  const activeSlotRef = useRef(0);
+  const bufferSlotsRef = useRef([
+    { charId: null, previewUrl: null, artworkUrl: null, ready: false },
+    { charId: null, previewUrl: null, artworkUrl: null, ready: false },
+  ]);
+
   // Single Source of Truth for Transition Progress: 0 = sphere preview, 1 = complete expanded artwork
   const progressRef = useRef(0);
   const animRafRef = useRef(0);
@@ -229,7 +506,7 @@ export default function CharacterArchive() {
   const animStartTimeRef = useRef(0);
   const animDurationRef = useRef(FORWARD_DURATION_DESKTOP_MS);
 
-  // Cached stage & foreground tile geometry (updated on resize / settle, never queried with getBoundingClientRect inside RAF)
+  // Cached stage & foreground tile geometry (updated on resize / settle, never queried inside RAF)
   const geometryRef = useRef({
     stageW: 960,
     stageH: 680,
@@ -269,6 +546,168 @@ export default function CharacterArchive() {
     setPresentationState(nextState);
   }, []);
 
+  const getSlotImgElements = useCallback((slotIndex) => {
+    return slotIndex === 0
+      ? {
+          previewImg: previewSlot0Ref.current,
+          artworkImg: artworkSlot0Ref.current,
+        }
+      : {
+          previewImg: previewSlot1Ref.current,
+          artworkImg: artworkSlot1Ref.current,
+        };
+  }, []);
+
+  /**
+   * Synchronously toggles visibility between Buffer Slot 0 and Buffer Slot 1 in the DOM
+   * so only the fully decoded active slot is ever visible.
+   */
+  const applyActiveSlotToDOM = useCallback((slotIndex) => {
+    const slots = [
+      { preview: previewSlot0Ref.current, artwork: artworkSlot0Ref.current },
+      { preview: previewSlot1Ref.current, artwork: artworkSlot1Ref.current },
+    ];
+
+    slots.forEach((slot, idx) => {
+      const isActive = idx === slotIndex;
+      const opacity = isActive ? '1' : '0';
+      const visibility = isActive ? 'visible' : 'hidden';
+      const zIndex = isActive ? '2' : '1';
+
+      if (slot.preview) {
+        slot.preview.style.opacity = opacity;
+        slot.preview.style.visibility = visibility;
+        slot.preview.style.zIndex = zIndex;
+      }
+      if (slot.artwork) {
+        slot.artwork.style.opacity = opacity;
+        slot.artwork.style.visibility = visibility;
+        slot.artwork.style.zIndex = zIndex;
+      }
+    });
+  }, []);
+
+  /**
+   * Verifies whether a given buffer slot already holds the decoded DOM preview + artwork pair
+   * for `character`.
+   */
+  const isBufferSlotReadyForCharacter = useCallback(
+    (slotIndex, character) => {
+      if (!character) return false;
+      const meta = bufferSlotsRef.current[slotIndex];
+      if (!meta || !meta.ready || meta.charId !== character.id) return false;
+      const { previewImg, artworkImg } = getSlotImgElements(slotIndex);
+      return (
+        isDomImgReadyForCharacter(
+          previewImg,
+          character.previewImage,
+          character.id
+        ) &&
+        isDomImgReadyForCharacter(
+          artworkImg,
+          character.artworkImage,
+          character.id
+        )
+      );
+    },
+    [getSlotImgElements]
+  );
+
+  /**
+   * Loads and decodes a character's atomic preview + artwork pair directly into a specific
+   * buffer slot's DOM <img> elements. The staging slot stays strictly hidden during loading
+   * and decoding so the previous character's artwork can never flash.
+   */
+  const prepareCharacterInBufferSlot = useCallback(
+    (character, targetSlot, opId) => {
+      if (!character) return Promise.resolve(false);
+
+      // Instant hit if this slot already contains the decoded DOM pair for this exact character
+      if (isBufferSlotReadyForCharacter(targetSlot, character)) {
+        return Promise.resolve(true);
+      }
+
+      const { previewImg, artworkImg } = getSlotImgElements(targetSlot);
+      if (!previewImg || !artworkImg) {
+        return Promise.resolve(false);
+      }
+
+      // Mark slot as unready while loading new character assets into it
+      bufferSlotsRef.current[targetSlot] = {
+        charId: character.id,
+        previewUrl: character.previewImage,
+        artworkUrl: character.artworkImage,
+        ready: false,
+      };
+
+      // Guarantee the staging slot is hidden before assigning new src attributes
+      if (targetSlot !== activeSlotRef.current) {
+        previewImg.style.opacity = '0';
+        previewImg.style.visibility = 'hidden';
+        previewImg.style.zIndex = '1';
+        artworkImg.style.opacity = '0';
+        artworkImg.style.visibility = 'hidden';
+        artworkImg.style.zIndex = '1';
+      }
+
+      // Warm the character-ID cache entry alongside direct DOM decoding
+      const cacheEntry = getOrCreateCacheEntry(character);
+
+      return Promise.all([
+        loadAndDecodeDomImg(
+          previewImg,
+          character.previewImage,
+          character.id,
+          ''
+        ),
+        loadAndDecodeDomImg(
+          artworkImg,
+          character.artworkImage,
+          character.id,
+          `${character.name} expanded character artwork`
+        ),
+      ]).then(([previewOk, artworkOk]) => {
+        const bothReady =
+          Boolean(previewOk && artworkOk) &&
+          isDomImgReadyForCharacter(
+            previewImg,
+            character.previewImage,
+            character.id
+          ) &&
+          isDomImgReadyForCharacter(
+            artworkImg,
+            character.artworkImage,
+            character.id
+          );
+
+        if (bothReady && cacheEntry) {
+          cacheEntry.previewReady = true;
+          cacheEntry.previewDecoded = true;
+          cacheEntry.artworkReady = true;
+          cacheEntry.artworkDecoded = true;
+          cacheEntry.lastUsed = ++cacheAccessCounter;
+          pruneCharacterAssetCache(isMobile, character.id);
+        }
+
+        // Ignore stale completions if a newer selection superseded this slot
+        const slotMeta = bufferSlotsRef.current[targetSlot];
+        if (!slotMeta || slotMeta.charId !== character.id) {
+          return false;
+        }
+
+        slotMeta.ready = bothReady;
+
+        // If an explicit operation token was passed, reject stale async resolutions
+        if (typeof opId === 'number' && opId !== operationIdRef.current) {
+          return false;
+        }
+
+        return bothReady;
+      });
+    },
+    [getSlotImgElements, isBufferSlotReadyForCharacter, isMobile]
+  );
+
   /**
    * Measure stage & foreground sphere tile dimensions outside the animation loop
    */
@@ -291,11 +730,7 @@ export default function CharacterArchive() {
       infiniteMenuRef.current?.getFrontTileDiameter?.() ||
       (isMobile ? 204 : 260);
     const tileD = Math.round(
-      clamp(
-        rawTileD,
-        148,
-        Math.min(posterW * 0.86, posterH * 0.66)
-      )
+      clamp(rawTileD, 148, Math.min(posterW * 0.86, posterH * 0.66))
     );
 
     geometryRef.current = {
@@ -345,7 +780,6 @@ export default function CharacterArchive() {
         rootEl.style.opacity = '0';
         rootEl.style.visibility = 'hidden';
       } else {
-        // Quick handoff opacity at the very start/end of p (0.001 -> 0.05) so the 1:1 preview tile sits seamlessly over the sphere tile
         const rootAlpha = smoothstep(0.0, 0.045, p);
         rootEl.style.opacity = rootAlpha.toFixed(4);
         rootEl.style.visibility = 'visible';
@@ -359,10 +793,9 @@ export default function CharacterArchive() {
     }
 
     // 3. MORPHING WINDOW FRAME (1:1 Rounded Square Tile at p=0 -> 3:4 Poster Frame at p=1)
-    // Uses clip-path: inset(...) on the fixed posterW x posterH frame to avoid layout reflows.
     const maxInsetX = Math.max(0, (posterW - tileD) / 2);
     const maxInsetY = Math.max(0, (posterH - tileD) / 2);
-    const startRadius = Math.round(tileD * 0.12); // Matches InfiniteMenu tile roundness (0.12)
+    const startRadius = Math.round(tileD * 0.12);
     const endRadius = 12;
 
     const windowExpand = smoothstep(0.02, 0.94, p);
@@ -377,18 +810,13 @@ export default function CharacterArchive() {
       windowEl.style.clipPath = `inset(${curInsetY.toFixed(2)}px ${curInsetX.toFixed(2)}px ${curInsetY.toFixed(2)}px ${curInsetX.toFixed(2)}px round ${curRadius.toFixed(2)}px)`;
     }
 
-    // 4. PERSISTENT PREVIEW BASE LAYER (character.previewImage)
-    // Starts at exact 1:1 tileD size (scale = 1, opacity = 1).
-    // Expands smoothly with the window so the preview never leaves empty gaps inside the expanding window.
-    // Stays 100% opaque (opacity = 1) until p = 0.68 (after the artwork layer above is 100% opaque and covering it),
-    // guaranteeing combined alpha = 1.0 at all times and preventing any dark/black frame bleed-through.
+    // 4. PERSISTENT PREVIEW BASE LAYER
     const previewEl = previewLayerRef.current;
     if (previewEl) {
       const visW = posterW - 2 * curInsetX;
       const visH = posterH - 2 * curInsetY;
       const coverScale = Math.max(visW, visH) / Math.max(1, tileD);
-      const previewScale =
-        1 + (coverScale - 1) * smoothstep(0.0, 0.88, p);
+      const previewScale = 1 + (coverScale - 1) * smoothstep(0.0, 0.88, p);
       const previewOpacity = 1 - smoothstep(0.68, 0.96, p);
 
       previewEl.style.width = `${tileD}px`;
@@ -397,10 +825,7 @@ export default function CharacterArchive() {
       previewEl.style.transform = `scale(${previewScale.toFixed(4)})`;
     }
 
-    // 5. EXPANDED ARTWORK REVEAL LAYER (character.artworkImage)
-    // Progressively emerges from within the preview's visual boundaries via a rectangular reveal mask.
-    // Reaches 100% opacity inside its mask by p = 0.30 while the mask expands outward from the portrait core
-    // to the full 3:4 poster bounds (and contracts smoothly back into the preview in reverse).
+    // 5. EXPANDED ARTWORK REVEAL LAYER
     const artworkEl = artworkLayerRef.current;
     if (artworkEl) {
       const revealProgress = smoothstep(0.08, 0.98, p);
@@ -408,7 +833,6 @@ export default function CharacterArchive() {
       const easeTop = 1 - Math.pow(1 - revealProgress, 1.45);
       const easeBottom = 1 - Math.pow(1 - revealProgress, 1.2);
 
-      // Start the inner artwork mask slightly inside the expanding preview window's upper-center portrait area
       const startMaskX = maxInsetX + tileD * 0.11;
       const startMaskTop = maxInsetY + tileD * 0.08;
       const startMaskBottom = maxInsetY + tileD * 0.18;
@@ -423,8 +847,6 @@ export default function CharacterArchive() {
       const artRadius =
         startMaskRadius + (endRadius - startMaskRadius) * revealProgress;
 
-      // Artwork opacity ramps to 1.0 quickly inside the small starting window so the rest of the transition
-      // is a pure progressive spatial reveal over the 100%-opaque preview base layer.
       const artworkOpacity = smoothstep(0.06, 0.28, p);
       const artworkScale = 0.88 + 0.12 * smoothstep(0.04, 1.0, p);
 
@@ -433,7 +855,7 @@ export default function CharacterArchive() {
       artworkEl.style.clipPath = `inset(${artInsetTop.toFixed(2)}px ${artInsetX.toFixed(2)}px ${artInsetBottom.toFixed(2)}px ${artInsetX.toFixed(2)}px round ${artRadius.toFixed(2)}px)`;
     }
 
-    // 6. SUBTLE EDITORIAL WINDOW FRAME BORDER (Traces the expanding/contracting window boundary)
+    // 6. SUBTLE EDITORIAL WINDOW FRAME BORDER
     const borderEl = windowBorderRef.current;
     if (borderEl) {
       const borderIn = smoothstep(0.03, 0.18, p);
@@ -492,8 +914,10 @@ export default function CharacterArchive() {
           ? REVERSE_DURATION_MOBILE_MS
           : REVERSE_DURATION_DESKTOP_MS;
 
-      // Scale duration proportionally to remaining distance so mid-transition reversals move at natural velocity
-      const duration = Math.max(180, Math.round(fullDuration * Math.pow(delta, 0.85)));
+      const duration = Math.max(
+        180,
+        Math.round(fullDuration * Math.pow(delta, 0.85))
+      );
 
       animStartProgressRef.current = startP;
       animTargetProgressRef.current = clampedTarget;
@@ -531,9 +955,10 @@ export default function CharacterArchive() {
     ]
   );
 
-  // Initialize stage geometry,ResizeObserver, and initial DOM progress = 0
+  // Initialize stage geometry, ResizeObserver, initial active slot visibility, and initial DOM progress = 0
   useEffect(() => {
     updateStageGeometry();
+    applyActiveSlotToDOM(activeSlotRef.current);
     applyProgressToDOM(progressRef.current);
 
     const stageEl = stageContainerRef.current;
@@ -548,29 +973,39 @@ export default function CharacterArchive() {
     return () => {
       ro.disconnect();
     };
-  }, [applyProgressToDOM, updateStageGeometry]);
+  }, [applyActiveSlotToDOM, applyProgressToDOM, updateStageGeometry]);
 
-  // Priority preload Shoyo Hinata + neighbors immediately, then stagger-preload the rest of the roster
+  // Pre-decode default character (Shoyo Hinata) directly into Buffer Slot 0 on mount,
+  // and warm immediate neighbors without overloading mobile memory.
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
+    if (typeof window === 'undefined' || !DEFAULT_CHARACTER) return undefined;
     let cancelled = false;
+
+    // Decode Hinata directly into Buffer Slot 0 while transitionRoot is hidden (p = 0)
+    prepareCharacterInBufferSlot(DEFAULT_CHARACTER, 0);
+    preloadCharacterWithNeighbors(DEFAULT_CHARACTER_INDEX, isMobile);
+
+    // On desktop only, gently warm a small set of nearby characters after initial paint
     const timers = [];
-
-    preloadCharacterWithNeighbors(DEFAULT_CHARACTER_INDEX);
-
-    CHARACTERS.forEach((char, i) => {
-      const t = window.setTimeout(() => {
-        if (cancelled) return;
-        preloadCharacterAssets(char);
-      }, 120 + i * 55);
-      timers.push(t);
-    });
+    if (!isMobile) {
+      const nearbyOffsets = [-2, 2, -3, 3];
+      nearbyOffsets.forEach((offset, idx) => {
+        const charIdx =
+          (DEFAULT_CHARACTER_INDEX + offset + CHARACTERS.length) %
+          CHARACTERS.length;
+        const t = window.setTimeout(() => {
+          if (cancelled) return;
+          preloadCharacterAssets(CHARACTERS[charIdx], false);
+        }, 350 + idx * 140);
+        timers.push(t);
+      });
+    }
 
     return () => {
       cancelled = true;
       timers.forEach((t) => window.clearTimeout(t));
     };
-  }, []);
+  }, [isMobile, prepareCharacterInBufferSlot]);
 
   useEffect(() => {
     return () => {
@@ -580,8 +1015,12 @@ export default function CharacterArchive() {
   }, [clearSettleTimer, stopProgressAnimation]);
 
   /**
-   * Forward Transition: Start revealing a character's artwork from its preview (p: current -> 1)
-   * Only commits a new character after verifying both its preview and artwork assets are loaded.
+   * Forward Transition with Atomic Double-Buffered Commit:
+   * 1. Resolves the character by stable ID and assigns a unique request token (`opId`).
+   * 2. Stages and decodes BOTH preview & artwork directly on the hidden buffer slot's DOM <img> elements.
+   * 3. Verifies request token, character ID, settled state, and DOM image readiness.
+   * 4. Atomically flips activeSlot to the newly decoded buffer slot while p = 0 (hidden).
+   * 5. Starts the progress-based reveal (p: 0 -> 1) so frame 0 paints ONLY the incoming character.
    */
   const beginCharacterArtworkReveal = useCallback(
     (char, index) => {
@@ -602,11 +1041,12 @@ export default function CharacterArchive() {
         resolvedIndex >= 0 ? resolvedIndex : DEFAULT_CHARACTER_INDEX;
       const resolvedChar = CHARACTERS[normIndex] || char;
 
-      // Do not restart if already revealing or active for the exact same character
+      // Never restart if already revealing or displaying this exact character in the active slot
       if (
         (presentationStateRef.current === ARCHIVE_STATES.REVEALING_ARTWORK ||
           presentationStateRef.current === ARCHIVE_STATES.ARTWORK_ACTIVE) &&
-        displayedCharacterRef.current?.id === resolvedChar.id
+        displayedCharacterRef.current?.id === resolvedChar.id &&
+        isBufferSlotReadyForCharacter(activeSlotRef.current, resolvedChar)
       ) {
         return;
       }
@@ -619,33 +1059,63 @@ export default function CharacterArchive() {
       latestSettledIndexRef.current = normIndex;
       setActiveCharacterIndex(normIndex);
       setActiveCharacterId(resolvedChar.id);
-      preloadCharacterWithNeighbors(normIndex);
+      preloadCharacterWithNeighbors(normIndex, isMobile);
 
-      const launchReveal = () => {
+      // Select buffer slot:
+      // - Reuse activeSlot if it ALREADY holds this exact character decoded.
+      // - Reuse alternateSlot if it ALREADY holds this exact character decoded (instant revisit hit!).
+      // - Otherwise load & decode into the hidden alternate staging slot (never mutating activeSlot in-place!).
+      const currentActiveSlot = activeSlotRef.current;
+      const alternateSlot = 1 - currentActiveSlot;
+      let targetSlot = alternateSlot;
+
+      if (isBufferSlotReadyForCharacter(currentActiveSlot, resolvedChar)) {
+        targetSlot = currentActiveSlot;
+      } else if (isBufferSlotReadyForCharacter(alternateSlot, resolvedChar)) {
+        targetSlot = alternateSlot;
+      }
+
+      const commitAndStartReveal = () => {
+        // Strict asynchronous request & selection validation before atomic commit
         if (
           opId !== operationIdRef.current ||
           isMovingRef.current ||
-          artworkDragRef.current.active
+          artworkDragRef.current.active ||
+          latestSettledCharRef.current?.id !== resolvedChar.id
         ) {
           return;
         }
 
-        // Only update the transition layer's character when progress is at 0 so images never swap while visible
-        if (
-          progressRef.current <= 0.005 ||
-          displayedCharacterRef.current?.id !== resolvedChar.id
-        ) {
-          applyProgressToDOM(0);
-          displayedCharacterRef.current = resolvedChar;
-          setDisplayedCharacter(resolvedChar);
+        // Verify the target buffer slot's DOM <img> pair is genuinely decoded for resolvedChar
+        if (!isBufferSlotReadyForCharacter(targetSlot, resolvedChar)) {
+          updatePresentationState(ARCHIVE_STATES.EXPLORING);
+          return;
         }
 
+        // Ensure transition starts cleanly from p = 0 before making the committed buffer visible
+        applyProgressToDOM(0);
+
+        // ATOMIC BUFFER SWAP: flip active slot to the fully decoded incoming buffer
+        activeSlotRef.current = targetSlot;
+        applyActiveSlotToDOM(targetSlot);
+        setActiveSlot(targetSlot);
+
+        displayedCharacterRef.current = resolvedChar;
+        setDisplayedCharacter(resolvedChar);
         lastRevealedSessionCharIdRef.current = resolvedChar.id;
+
         updatePresentationState(ARCHIVE_STATES.REVEALING_ARTWORK);
 
-        // Wait one animation frame if character changed so the persistent <img> elements commit their pre-decoded bitmaps before expanding
+        // Start progress animation on next animation frame now that the decoded slot is committed
         window.requestAnimationFrame(() => {
-          if (opId !== operationIdRef.current) return;
+          if (
+            opId !== operationIdRef.current ||
+            isMovingRef.current ||
+            artworkDragRef.current.active ||
+            displayedCharacterRef.current?.id !== resolvedChar.id
+          ) {
+            return;
+          }
           animateProgressTo(1, () => {
             if (
               opId === operationIdRef.current &&
@@ -658,31 +1128,49 @@ export default function CharacterArchive() {
         });
       };
 
-      if (isCharacterPairReady(resolvedChar)) {
-        launchReveal();
-      } else {
-        updatePresentationState(ARCHIVE_STATES.CHARACTER_SETTLING);
-        preloadCharacterAssets(resolvedChar).then((ready) => {
-          if (opId !== operationIdRef.current) return;
-          if (!ready) {
-            // If an asset ever fails to load, retain exploration mode rather than showing a blank state
-            updatePresentationState(ARCHIVE_STATES.EXPLORING);
+      // Fast path if targetSlot already holds the decoded DOM pair for resolvedChar
+      if (isBufferSlotReadyForCharacter(targetSlot, resolvedChar)) {
+        commitAndStartReveal();
+        return;
+      }
+
+      // Async staging path: keep p = 0 (hidden) and stay in CHARACTER_SETTLING until both DOM <img> elements decode
+      updatePresentationState(ARCHIVE_STATES.CHARACTER_SETTLING);
+
+      prepareCharacterInBufferSlot(resolvedChar, targetSlot, opId).then(
+        (ready) => {
+          if (opId !== operationIdRef.current) {
+            // Stale loading completion from an earlier character selection — ignore safely
             return;
           }
-          launchReveal();
-        });
-      }
+          if (!ready) {
+            // Retain clean exploration view instead of showing blank/previous artwork on load error
+            if (
+              presentationStateRef.current === ARCHIVE_STATES.CHARACTER_SETTLING
+            ) {
+              updatePresentationState(ARCHIVE_STATES.EXPLORING);
+            }
+            return;
+          }
+          commitAndStartReveal();
+        }
+      );
     },
     [
       animateProgressTo,
+      applyActiveSlotToDOM,
       applyProgressToDOM,
       clearSettleTimer,
+      isBufferSlotReadyForCharacter,
+      isMobile,
+      prepareCharacterInBufferSlot,
       updatePresentationState,
     ]
   );
 
   /**
-   * Reverse Transition: Fold the artwork back into its original preview from the CURRENT progress (p: current -> 0)
+   * Reverse Transition: Fold the currently active artwork back into its original preview
+   * from the CURRENT progress value (p: current -> 0) without swapping buffer slots mid-fold.
    */
   const reverseToSpherePreview = useCallback(
     (restoreFocusToSphere = false) => {
@@ -698,7 +1186,7 @@ export default function CharacterArchive() {
       const opId = ++operationIdRef.current;
       infiniteMenuRef.current?.wake?.();
 
-      // If we were still in CHARACTER_SETTLING at progress === 0, return immediately to EXPLORING
+      // If still in CHARACTER_SETTLING at progress === 0, cancel immediately back to EXPLORING
       if (progressRef.current <= 0.002) {
         stopProgressAnimation();
         applyProgressToDOM(0);
@@ -719,8 +1207,8 @@ export default function CharacterArchive() {
           infiniteMenuRef.current?.getRoot?.()?.focus({ preventScroll: true });
         }
 
-        // If the user navigated to a new character that finished settling while the reverse fold was completing,
-        // smoothly settle and unfold the newly selected character after restoring the sphere preview.
+        // If the user navigated to a new character that finished settling during the reverse fold,
+        // prepare & reveal that newly settled character cleanly via the hidden buffer slot.
         if (
           hasUserInteractedRef.current &&
           !isMovingRef.current &&
@@ -808,9 +1296,11 @@ export default function CharacterArchive() {
       if (moving) {
         lastRevealedSessionCharIdRef.current = null;
         clearSettleTimer();
+        // Cancel any in-flight asset staging for a previously settling character when user resumes rotating
         if (
           presentationStateRef.current === ARCHIVE_STATES.CHARACTER_SETTLING
         ) {
+          operationIdRef.current += 1;
           updatePresentationState(ARCHIVE_STATES.EXPLORING);
         }
         return;
@@ -828,11 +1318,11 @@ export default function CharacterArchive() {
       activeCharacterIdRef.current = resolvedChar.id;
       setActiveCharacterIndex(normIndex);
       setActiveCharacterId(resolvedChar.id);
-      preloadCharacterWithNeighbors(normIndex);
+      preloadCharacterWithNeighbors(normIndex, isMobile);
 
       scheduleCharacterSettle(resolvedChar, normIndex);
     },
-    [clearSettleTimer, scheduleCharacterSettle, updatePresentationState]
+    [clearSettleTimer, isMobile, scheduleCharacterSettle, updatePresentationState]
   );
 
   /**
@@ -852,21 +1342,11 @@ export default function CharacterArchive() {
       activeCharacterIdRef.current = resolvedChar.id;
       setActiveCharacterIndex(normIndex);
       setActiveCharacterId(resolvedChar.id);
-      preloadCharacterWithNeighbors(normIndex);
-
-      // Update displayedCharacter silently while in EXPLORING at progress === 0
-      if (
-        progressRef.current <= 0.002 &&
-        presentationStateRef.current === ARCHIVE_STATES.EXPLORING &&
-        isCharacterPairReady(resolvedChar)
-      ) {
-        displayedCharacterRef.current = resolvedChar;
-        setDisplayedCharacter(resolvedChar);
-      }
+      preloadCharacterWithNeighbors(normIndex, isMobile);
 
       scheduleCharacterSettle(resolvedChar, normIndex);
     },
-    [scheduleCharacterSettle]
+    [isMobile, scheduleCharacterSettle]
   );
 
   /**
@@ -902,7 +1382,7 @@ export default function CharacterArchive() {
 
   /**
    * Direct Pointer & Touch Gesture Routing on the Artwork Transition Layer:
-   * - Detects intentional drag/swipe (>= 5px) immediately, even if the user interrupts REVEALING_ARTWORK halfway through.
+   * - Detects intentional drag/swipe (>= 5px) immediately, even if interrupting REVEALING_ARTWORK mid-way.
    * - Reverses the transition from the CURRENT progress value back toward 0 while routing the entire drag delta
    *   from (startX, startY) directly into InfiniteMenu so zero movement is lost.
    */
@@ -1108,6 +1588,24 @@ export default function CharacterArchive() {
     };
   }, [isMobile]);
 
+  const slot0VisibleStyle = useMemo(
+    () => ({
+      opacity: activeSlot === 0 ? 1 : 0,
+      visibility: activeSlot === 0 ? 'visible' : 'hidden',
+      zIndex: activeSlot === 0 ? 2 : 1,
+    }),
+    [activeSlot]
+  );
+
+  const slot1VisibleStyle = useMemo(
+    () => ({
+      opacity: activeSlot === 1 ? 1 : 0,
+      visibility: activeSlot === 1 ? 'visible' : 'hidden',
+      zIndex: activeSlot === 1 ? 2 : 1,
+    }),
+    [activeSlot]
+  );
+
   return (
     <section
       id="characters"
@@ -1151,6 +1649,7 @@ export default function CharacterArchive() {
           data-presentation-state={presentationState}
           data-active-character={activeCharacter?.id}
           data-displayed-character={currentTransitionChar?.id}
+          data-active-buffer={activeSlot}
           data-moving={isMoving ? 'true' : 'false'}
           data-transition-progress="0.000"
           className="relative w-full h-[540px] sm:h-[640px] lg:h-[740px] max-h-[calc(100dvh-var(--nav-height,80px)-32px)] min-h-[460px] rounded-xl overflow-hidden bg-[#EFECE2] dark:bg-[#141414] border border-neutral-300/90 dark:border-neutral-800 shadow-[0_20px_50px_-20px_rgba(18,16,12,0.14)] dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.75)] select-none"
@@ -1252,10 +1751,10 @@ export default function CharacterArchive() {
             </div>
           )}
 
-          {/* STATE B — UNIFIED PROGRESS-BASED CHARACTER TRANSITION LAYER
-              Permanently mounted with persistent <img> elements (no key-based unmounting).
-              Driven by a single progress value p ∈ [0, 1] so forward reveals and mid-transition reversals
-              are 100% continuous with zero black frames or circular crops. */}
+          {/* STATE B — DOUBLE-BUFFERED, PROGRESS-BASED CHARACTER TRANSITION LAYER
+              Maintains two independent DOM buffer slots (Buffer A = slot 0, Buffer B = slot 1)
+              for both preview and artwork. Incoming characters load & decode in the hidden slot
+              before an atomic buffer swap commits them at p = 0, preventing any previous-character flash. */}
           <div
             ref={transitionRootRef}
             tabIndex={isArtworkCapturingInput ? 0 : -1}
@@ -1273,11 +1772,9 @@ export default function CharacterArchive() {
             onWheel={handleTransitionWheel}
             style={{
               touchAction: 'none',
-              opacity: 0,
-              visibility: 'hidden',
               willChange: 'opacity',
             }}
-            className={`absolute inset-0 w-full h-full flex items-center justify-center cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F26A21] ${
+            className={`absolute inset-0 w-full h-full flex items-center justify-center opacity-0 invisible cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F26A21] ${
               isArtworkCapturingInput
                 ? 'pointer-events-auto z-20'
                 : 'pointer-events-none z-20'
@@ -1287,8 +1784,8 @@ export default function CharacterArchive() {
             <div
               ref={backdropRef}
               aria-hidden="true"
-              style={{ opacity: 0, willChange: 'opacity' }}
-              className="absolute inset-0 bg-[#EFECE2] dark:bg-[#141414] pointer-events-none"
+              style={{ willChange: 'opacity' }}
+              className="absolute inset-0 opacity-0 bg-[#EFECE2] dark:bg-[#141414] pointer-events-none"
             >
               <div className="absolute inset-0 bg-halftone opacity-[0.06] dark:opacity-[0.05]" />
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_55%,rgba(20,18,14,0.06)_100%)] dark:bg-[radial-gradient(circle_at_center,transparent_50%,rgba(0,0,0,0.45)_100%)]" />
@@ -1304,7 +1801,7 @@ export default function CharacterArchive() {
               }}
               className="relative z-10 flex items-center justify-center overflow-hidden shadow-[0_22px_54px_-12px_rgba(16,14,10,0.28)] dark:shadow-[0_26px_64px_-12px_rgba(0,0,0,0.82)] pointer-events-none select-none"
             >
-              {/* LAYER 1: Persistent Preview Base Layer (1:1 square preview portrait) */}
+              {/* LAYER 1: Double-Buffered Preview Base Layer (1:1 square preview portrait) */}
               <div
                 ref={previewLayerRef}
                 aria-hidden="true"
@@ -1314,15 +1811,26 @@ export default function CharacterArchive() {
                 className="absolute flex items-center justify-center pointer-events-none select-none"
               >
                 <img
-                  src={currentTransitionChar?.previewImage}
+                  ref={previewSlot0Ref}
+                  data-buffer-slot="0"
                   alt=""
                   draggable={false}
-                  decoding="sync"
-                  className="w-full h-full object-cover object-center select-none pointer-events-none"
+                  decoding="async"
+                  style={slot0VisibleStyle}
+                  className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+                />
+                <img
+                  ref={previewSlot1Ref}
+                  data-buffer-slot="1"
+                  alt=""
+                  draggable={false}
+                  decoding="async"
+                  style={slot1VisibleStyle}
+                  className="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
                 />
               </div>
 
-              {/* LAYER 2: Progressive Artwork Reveal Layer (3:4 vertical character poster) */}
+              {/* LAYER 2: Double-Buffered Progressive Artwork Reveal Layer (3:4 vertical character poster) */}
               <div
                 ref={artworkLayerRef}
                 style={{
@@ -1331,15 +1839,22 @@ export default function CharacterArchive() {
                 className="relative w-full h-full flex items-center justify-center pointer-events-none select-none"
               >
                 <img
-                  src={currentTransitionChar?.artworkImage}
-                  alt={
-                    currentTransitionChar
-                      ? `${currentTransitionChar.name} expanded character artwork`
-                      : 'Character artwork'
-                  }
+                  ref={artworkSlot0Ref}
+                  data-buffer-slot="0"
+                  alt=""
                   draggable={false}
-                  decoding="sync"
-                  className="w-full h-full object-contain object-center select-none pointer-events-none"
+                  decoding="async"
+                  style={slot0VisibleStyle}
+                  className="absolute inset-0 w-full h-full object-contain object-center select-none pointer-events-none"
+                />
+                <img
+                  ref={artworkSlot1Ref}
+                  data-buffer-slot="1"
+                  alt=""
+                  draggable={false}
+                  decoding="async"
+                  style={slot1VisibleStyle}
+                  className="absolute inset-0 w-full h-full object-contain object-center select-none pointer-events-none"
                 />
               </div>
 
@@ -1348,10 +1863,9 @@ export default function CharacterArchive() {
                 ref={windowBorderRef}
                 aria-hidden="true"
                 style={{
-                  opacity: 0,
                   willChange: 'top, bottom, left, right, opacity',
                 }}
-                className="absolute pointer-events-none border border-[#F26A21]/60 dark:border-[#F26A21]/70 shadow-[inset_0_0_24px_rgba(242,106,33,0.14)]"
+                className="absolute opacity-0 pointer-events-none border border-[#F26A21]/60 dark:border-[#F26A21]/70 shadow-[inset_0_0_24px_rgba(242,106,33,0.14)]"
               />
             </div>
           </div>
