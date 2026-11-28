@@ -81,7 +81,7 @@ export default function Story() {
               delay={0.12}
               className="text-neutral-700 dark:text-neutral-300 text-base leading-relaxed mb-6 font-normal"
             >
-              Fascinated by a diminutive player nicknamed the &ldquo;Little Giant&rdquo; dominating national television, Shoyo Hinata defied his lack of height with explosive vertical leaps, boundless energy, and unyielding refusal to stay grounded.
+              Watching the Little Giant dominate the court on television, a young Shoyo Hinata discovered a dream that would define his life. Despite his height, he refused to let limitations decide his future. Inspired by that extraordinary player, he began his journey toward becoming a volleyball player who could soar above the net.
             </ScrollReveal>
 
             <ScrollReveal
@@ -91,9 +91,9 @@ export default function Story() {
             >
               <span>Vertical Leap</span>
               <span aria-hidden="true">·</span>
-              <span>Stamina</span>
+              <span>Determination</span>
               <span aria-hidden="true">·</span>
-              <span>Grit</span>
+              <span>The Dream</span>
             </ScrollReveal>
           </div>
 
@@ -101,9 +101,9 @@ export default function Story() {
             <ParallaxElement offset={12}>
               <div className="rounded-lg overflow-hidden border border-neutral-900 dark:border-neutral-700 hover:border-[#F26A21] transition-colors duration-300 shadow-lg bg-neutral-900">
                 <img
-                  src="/images/haikyuu/story/story-little-giant-inspiration.jpg"
-                  alt="Little Giant Inspiration"
-                  className="w-full h-[360px] object-cover hover:scale-105 transition-transform duration-500"
+                  src="/assets/aistudio/little_giant.png"
+                  alt="Young Shoyo Hinata watching the Little Giant on television"
+                  className="w-full h-[320px] sm:h-[400px] lg:h-[430px] object-cover object-[50%_22%] hover:scale-105 transition-transform duration-500"
                   referrerPolicy="no-referrer"
                 />
               </div>
@@ -121,9 +121,9 @@ export default function Story() {
             <ParallaxElement offset={12}>
               <div className="rounded-lg overflow-hidden border border-neutral-900 dark:border-neutral-700 hover:border-[#F26A21] transition-colors duration-300 shadow-lg bg-neutral-900">
                 <img
-                  src="/images/haikyuu/story/story-hinata-kageyama-rivalry.jpg"
-                  alt="Hinata and Kageyama Rivalry"
-                  className="w-full h-[360px] object-cover hover:scale-105 transition-transform duration-500"
+                  src="/assets/aistudio/the_partnership.png"
+                  alt="Shoyo Hinata and Tobio Kageyama facing each other at the net"
+                  className="w-full h-[320px] sm:h-[400px] lg:h-[430px] object-cover object-[50%_38%] hover:scale-105 transition-transform duration-500"
                   referrerPolicy="no-referrer"
                 />
               </div>
@@ -152,7 +152,7 @@ export default function Story() {
               delay={0.12}
               className="text-neutral-700 dark:text-neutral-300 text-base leading-relaxed mb-6 font-normal"
             >
-              After clashing in junior high, Hinata and Kageyama found themselves in the same Karasuno High gym. Fusing Kageyama’s precision sets with Hinata’s blinding speed, they forged an unstoppable offensive weapon.
+              Once fierce rivals, Hinata and Kageyama found themselves standing on the same side of the net at Karasuno High. Through Kageyama&apos;s precise sets and Hinata&apos;s extraordinary speed and jumping ability, they developed the freak quick attack — a weapon that would challenge even the strongest opponents.
             </ScrollReveal>
 
             <ScrollReveal
@@ -160,9 +160,9 @@ export default function Story() {
               delay={0.2}
               className="flex items-center gap-4 text-xs font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400"
             >
-              <span>Symbiosis</span>
+              <span>Rivalry</span>
               <span aria-hidden="true">·</span>
-              <span>Nationals</span>
+              <span>Freak Quick</span>
               <span aria-hidden="true">·</span>
               <span>Trust</span>
             </ScrollReveal>
@@ -187,16 +187,28 @@ export default function Story() {
             />
 
             <LeadTextReveal
-              text="United under the banner of the Crows, every member contributes their unique strength to reach the summit."
-              className="text-neutral-700 dark:text-neutral-300 text-base font-normal"
+              text="United beneath the banner of the crows, Karasuno is more than a collection of talented individuals. From the dependable leadership of Daichi to Nishinoya's fearless defense, every player brings something unique to the court. Together, they fight for every point, every rally, and every opportunity to fly higher."
+              className="text-neutral-700 dark:text-neutral-300 text-base font-normal leading-relaxed"
             />
+
+            <ScrollReveal
+              variant="fade-up"
+              delay={0.2}
+              className="flex items-center justify-center gap-4 mt-5 text-xs font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400"
+            >
+              <span>Unity</span>
+              <span aria-hidden="true">·</span>
+              <span>Teamwork</span>
+              <span aria-hidden="true">·</span>
+              <span>Fly High</span>
+            </ScrollReveal>
           </div>
 
           <ScrollReveal variant="scale-up" delay={0.12}>
-            <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] max-h-[680px] rounded-xl overflow-hidden border-2 border-neutral-900 dark:border-neutral-700 hover:border-[#F26A21] dark:hover:border-[#F26A21] transition-colors duration-300 shadow-2xl bg-neutral-950 flex items-center justify-center group">
+            <div className="relative w-full aspect-[16/9] max-h-[680px] rounded-xl overflow-hidden border-2 border-neutral-900 dark:border-neutral-700 hover:border-[#F26A21] dark:hover:border-[#F26A21] transition-colors duration-300 shadow-2xl bg-neutral-950 flex items-center justify-center group">
               {/* Blurred, enlarged background layer to fill any surrounding space smoothly */}
               <img
-                src="/images/haikyuu/team/team-karasuno-team.jpg"
+                src="/assets/aistudio/team.png"
                 alt=""
                 aria-hidden="true"
                 className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-xl brightness-[0.42] saturate-125 pointer-events-none select-none"
@@ -205,8 +217,8 @@ export default function Story() {
               <div className="absolute inset-0 bg-black/15 pointer-events-none" />
               {/* Complete, uncropped landscape team photograph in the foreground */}
               <img
-                src="/images/haikyuu/team/team-karasuno-team.jpg"
-                alt="Karasuno Team"
+                src="/assets/aistudio/team.png"
+                alt="Karasuno High Volleyball Club assembled beneath the Fly banner"
                 className="relative z-10 w-full h-full object-contain object-center group-hover:scale-[1.02] transition-transform duration-700 drop-shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
                 referrerPolicy="no-referrer"
               />

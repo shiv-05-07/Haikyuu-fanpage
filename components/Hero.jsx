@@ -61,12 +61,12 @@ export default function Hero() {
             delay={0.26}
             className="font-jp text-lg sm:text-2xl font-bold text-neutral-500 dark:text-neutral-400 mb-6 tracking-wider"
           >
-            「 飛べ — 限界のその先へ 」
+            「飛べ — 限界のその先へ」
           </ScrollReveal>
 
           {/* Supporting Text */}
           <LeadTextReveal
-            text="The court is ours. The limit is the sky. Witness the thrilling ascent of the fallen crows as they fight for every single bounce of the ball in Haruichi Furudate’s legendary masterpiece."
+            text="The court is ours. The limit is the sky. Witness the journey of Karasuno's fallen crows as they rise through relentless determination, fierce rivalries, and an unbreakable desire to reach the summit."
             delay={0.32}
             className="text-base sm:text-lg text-neutral-700 dark:text-neutral-300 max-w-xl mb-10 leading-relaxed font-normal"
           />
@@ -139,9 +139,9 @@ export default function Hero() {
           <ParallaxElement offset={16}>
             <div className="group relative w-full h-[360px] sm:h-[500px] rounded-2xl overflow-hidden border border-neutral-300 dark:border-neutral-700 hover:border-[#F26A21] transition-colors duration-300 shadow-2xl bg-neutral-900">
               <img
-                src="/images/haikyuu/hero/hero-hero-hinata-spike.jpg"
-                alt="Shoyo Hinata leaping for a powerful volleyball spike"
-                className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
+                src="/assets/aistudio/hinataspike.png"
+                alt="Shoyo Hinata mid-air delivering a fierce volleyball spike"
+                className="absolute inset-0 w-full h-full object-cover object-[54%_22%] transition-transform duration-700 group-hover:scale-105"
                 fetchPriority="high"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent flex flex-col justify-end p-6">
