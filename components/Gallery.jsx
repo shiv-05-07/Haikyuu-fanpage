@@ -2,888 +2,950 @@
 
 import { useState, useRef, useEffect, useCallback, memo } from 'react';
 import { GALLERY_ITEMS } from '@/data/haikyuuData';
-import { X, Eye, ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
-import { motion, AnimatePresence, useMotionValue, animate } from 'motion/react';
+import {
+  X,
+  Maximize2,
+  Feather,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   ScrollReveal,
   HeadingReveal,
   LeadTextReveal,
+  MOTION_TOKENS,
   usePrefersReducedMotion,
+  useRepeatableInView,
 } from './MotionSystem';
 
-const ORBIT_PARTICLES = [
-  { id: 1, top: '12%', left: '14%', size: 4, opacity: 0.35, duration: 5.2 },
-  { id: 2, top: '24%', left: '84%', size: 6, opacity: 0.45, duration: 6.4 },
-  { id: 3, top: '76%', left: '12%', size: 5, opacity: 0.3, duration: 5.8 },
-  { id: 4, top: '82%', left: '88%', size: 4, opacity: 0.4, duration: 6.1 },
-  { id: 5, top: '18%', left: '52%', size: 3, opacity: 0.25, duration: 4.9 },
-  { id: 6, top: '68%', left: '72%', size: 5, opacity: 0.35, duration: 5.5 },
-  { id: 7, top: '42%', left: '8%', size: 3, opacity: 0.3, duration: 6.7 },
-  { id: 8, top: '48%', left: '92%', size: 4, opacity: 0.3, duration: 5.3 },
-];
-
-const SLOT_IDS = [0, 1, 2, 3, 4, 5, 6];
-
-const CARD_SPRING = {
-  type: 'spring',
-  stiffness: 210,
-  damping: 26,
-  mass: 0.95,
-};
-
-const INSTANT_TRANSITION = { duration: 0 };
+const PRINT_EASE = MOTION_TOKENS.ease.cinematic;
 
 /**
- * Computes responsive asymmetric curved ribbon coordinates for each relative offset:
- * - Left side (-2, -1): sits lower than center, curving gently upward toward the active frame.
- * - Center (0): primary focal anchor, level, sharpest, highest z-index.
- * - Right side (+1, +2): +1 rises slightly above center, then +2 curves gracefully downward.
+ * Framed Portrait Print Artwork with Printer-Feed Vertical Reveal.
+ * Fills the available print zone cleanly while strictly preserving the original
+ * illustration aspect ratio via object-contain (zero cropping, zero distortion).
+ * Only the artwork button itself (plus explicit "Inspect Print" controls) opens the viewer.
  */
-function getCurvedCardPose(offset, viewportWidth, prefersReducedMotion) {
-  const isSmallMobile = viewportWidth < 430;
-  const isMobile = viewportWidth < 640;
-  const isTablet = viewportWidth >= 640 && viewportWidth < 1024;
+const PrintedArtworkFrame = memo(function PrintedArtworkFrame({
+  item,
+  index,
+  show,
+  prefersReducedMotion,
+  onInspect,
+  className = '',
+}) {
+  const [imgError, setImgError] = useState(false);
 
-  const rotFactor = prefersReducedMotion ? 0 : 1;
-  // On mobile (< 640px), omit imperceptible 2-3deg rotateY so cards stay fast 2D GPU affine layers
-  const rotYFactor = isMobile || prefersReducedMotion ? 0 : 1;
-
-  if (offset === 0) {
-    return {
-      pose: {
-        x: '0%',
-        y: 0,
-        scale: 1,
-        rotate: 0,
-        rotateY: 0,
-        opacity: 1,
-      },
-      zIndex: 30,
-    };
-  }
-
-  if (offset === -1) {
-    return {
-      pose: {
-        x: isSmallMobile ? '-44%' : isMobile ? '-47%' : isTablet ? '-53%' : '-57%',
-        y: isMobile ? 14 : isTablet ? 18 : 22,
-        scale: isMobile ? 0.84 : isTablet ? 0.84 : 0.85,
-        rotate: (isMobile ? -1.5 : isTablet ? -1.8 : -2.2) * rotFactor,
-        rotateY: (isTablet ? 3 : 4) * rotYFactor,
-        opacity: isMobile ? 0.48 : isTablet ? 0.6 : 0.66,
-      },
-      zIndex: 20,
-    };
-  }
-
-  if (offset === 1) {
-    return {
-      pose: {
-        x: isSmallMobile ? '44%' : isMobile ? '47%' : isTablet ? '52%' : '56%',
-        y: isMobile ? -14 : isTablet ? -20 : -24,
-        scale: isMobile ? 0.84 : isTablet ? 0.85 : 0.86,
-        rotate: (isMobile ? 1.4 : isTablet ? 1.6 : 1.8) * rotFactor,
-        rotateY: (isTablet ? -3 : -4) * rotYFactor,
-        opacity: isMobile ? 0.5 : isTablet ? 0.62 : 0.7,
-      },
-      zIndex: 22,
-    };
-  }
-
-  if (offset === -2) {
-    return {
-      pose: {
-        x: isSmallMobile ? '-82%' : isMobile ? '-86%' : isTablet ? '-92%' : '-102%',
-        y: isMobile ? 28 : isTablet ? 36 : 46,
-        scale: isMobile ? 0.71 : isTablet ? 0.72 : 0.73,
-        rotate: (isMobile ? -3 : isTablet ? -3.8 : -4.5) * rotFactor,
-        rotateY: (isTablet ? 4 : 5) * rotYFactor,
-        opacity: isMobile ? 0.18 : isTablet ? 0.3 : 0.36,
-      },
-      zIndex: 10,
-    };
-  }
-
-  if (offset === 2) {
-    return {
-      pose: {
-        x: isSmallMobile ? '82%' : isMobile ? '86%' : isTablet ? '92%' : '101%',
-        y: isMobile ? 14 : isTablet ? 16 : 20,
-        scale: isMobile ? 0.71 : isTablet ? 0.73 : 0.74,
-        rotate: (isMobile ? 3.2 : isTablet ? 4.2 : 4.8) * rotFactor,
-        rotateY: (isTablet ? -4 : -5) * rotYFactor,
-        opacity: isMobile ? 0.18 : isTablet ? 0.3 : 0.36,
-      },
-      zIndex: 12,
-    };
-  }
-
-  if (offset <= -3) {
-    return {
-      pose: {
-        x: isMobile ? '-120%' : '-136%',
-        y: isMobile ? 42 : 70,
-        scale: 0.64,
-        rotate: (isMobile ? -4.5 : -7) * rotFactor,
-        rotateY: 6 * rotYFactor,
-        opacity: 0,
-      },
-      zIndex: 4,
-    };
-  }
-
-  return {
-    pose: {
-      x: isMobile ? '120%' : '136%',
-      y: isMobile ? 36 : 58,
-      scale: 0.64,
-      rotate: (isMobile ? 4.5 : 7) * rotFactor,
-      rotateY: -6 * rotYFactor,
-      opacity: 0,
-    },
-    zIndex: 4,
-  };
-}
-
-/**
- * Isolated static & CSS-composited galaxy/orbital background.
- * Uses pure radial-gradient falloff (avoiding a 580-860px blur-3xl pass over glass wings)
- * and GPU-only CSS keyframes instead of 8 JS animation loops.
- */
-const OrbitAtmosphere = memo(function OrbitAtmosphere() {
   return (
-    <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center">
-      {/* Soft Radial Aura Glow (naturally feathered multi-stop gradient, zero blur filter pass) */}
-      <div
-        className="w-[640px] sm:w-[920px] h-[640px] sm:h-[920px] rounded-full opacity-55 dark:opacity-40 transition-opacity duration-700"
-        style={{
-          background:
-            'radial-gradient(circle, rgba(242,106,33,0.18) 0%, rgba(242,106,33,0.08) 36%, rgba(242,106,33,0.02) 58%, transparent 74%)',
-        }}
-      />
-
-      {/* Outer Orbital Ring */}
-      <div className="absolute w-[360px] sm:w-[760px] lg:w-[1080px] h-[240px] sm:h-[420px] lg:h-[520px] rounded-full border border-neutral-900/10 dark:border-white/10 -rotate-6" />
-
-      {/* Inner Dashed Orbital Ring */}
-      <div className="absolute w-[310px] sm:w-[620px] lg:w-[880px] h-[195px] sm:h-[340px] lg:h-[420px] rounded-full border border-dashed border-[#F26A21]/25 dark:border-[#F26A21]/30 rotate-3" />
-
-      {/* Restrained Floating Orbital Particles (Compositor-Only CSS Animation) */}
-      {ORBIT_PARTICLES.map((particle) => (
+    <div className={`relative w-full h-full min-h-0 flex items-center justify-center ${className}`}>
+      <button
+        type="button"
+        onClick={(e) => onInspect(item, e.currentTarget)}
+        aria-label={`Inspect ${item.title} (${item.refNumber}) in full screen`}
+        className="group relative w-full h-full flex items-center justify-center bg-[#EFECE3] dark:bg-[#111110] border border-neutral-900/15 dark:border-white/12 p-2 sm:p-3 overflow-hidden cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F8F5EC] dark:focus-visible:ring-offset-[#1A1918]"
+      >
+        {/* Fine Archival Corner Registration Marks */}
         <span
-          key={particle.id}
-          className="gallery-orbit-particle absolute rounded-full bg-[#F26A21]"
-          style={{
-            top: particle.top,
-            left: particle.left,
-            width: `${particle.size}px`,
-            height: `${particle.size}px`,
-            boxShadow: '0 0 10px rgba(242, 106, 33, 0.45)',
-            '--orbit-duration': `${particle.duration}s`,
-            '--orbit-op-min': particle.opacity * 0.7,
-            '--orbit-op-max': particle.opacity,
-          }}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1.5 left-1.5 w-2.5 h-2.5 border-t border-l border-neutral-900/25 dark:border-white/25 z-20"
         />
-      ))}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1.5 right-1.5 w-2.5 h-2.5 border-t border-r border-neutral-900/25 dark:border-white/25 z-20"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-1.5 left-1.5 w-2.5 h-2.5 border-b border-l border-neutral-900/25 dark:border-white/25 z-20"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-1.5 right-1.5 w-2.5 h-2.5 border-b border-r border-neutral-900/25 dark:border-white/25 z-20"
+        />
+
+        {/* Subtle Printer-Feed Mask Reveal */}
+        <motion.div
+          initial={false}
+          animate={
+            show
+              ? {
+                  clipPath: 'inset(0% 0% 0% 0%)',
+                  y: 0,
+                  opacity: 1,
+                }
+              : {
+                  clipPath: 'inset(0% 0% 100% 0%)',
+                  y: -10,
+                  opacity: 0.2,
+                }
+          }
+          transition={{
+            duration: prefersReducedMotion ? 0 : 0.78,
+            delay: !prefersReducedMotion && show ? 0.06 : 0,
+            ease: PRINT_EASE,
+          }}
+          className="relative w-full h-full flex items-center justify-center"
+        >
+          {!imgError ? (
+            <img
+              src={item.image}
+              alt={`${item.title} — ${item.category}`}
+              width={item.width}
+              height={item.height}
+              loading={index === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setImgError(true)}
+              className="max-w-full max-h-full w-auto h-auto object-contain object-center block transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.015]"
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-neutral-900 text-neutral-200">
+              <Feather
+                className="w-6 h-6 text-[#F26A21] mb-3"
+                aria-hidden="true"
+              />
+              <span className="font-display text-2xl tracking-wide text-white">
+                {item.title}
+              </span>
+            </div>
+          )}
+        </motion.div>
+
+        {/* Discreet Hover / Focus Expansion Affordance */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#101010]/85 text-[#F5F2EA] text-[11px] font-semibold uppercase tracking-[0.14em] border border-white/15 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200 z-20"
+        >
+          <Maximize2 className="w-3 h-3 text-[#F26A21]" />
+          <span>Expand</span>
+        </span>
+      </button>
     </div>
   );
 });
 
 /**
- * Memoized Gallery Card Slot.
- * Stays mounted in a fixed 7-slot DOM pool to eliminate mount/unmount & image re-decode stutters.
+ * Shared Metadata Header Bar (used on Mobile for all sheets, and Desktop for top-header sheets).
  */
-const GalleryCard = memo(function GalleryCard({
-  item,
-  idx,
-  totalItems,
-  offset,
-  pose,
-  zIndex,
-  instantSnap,
-  prefersReducedMotion,
-  onSelectCard,
-  onImageLoad,
-}) {
-  const isCenter = offset === 0;
-  const isInteractive = Math.abs(offset) <= 2;
+function SheetMetadataStrip({ item, className = '' }) {
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-2.5 sm:pb-3 border-b border-neutral-900/12 dark:border-white/12 ${className}`}
+    >
+      <div className="flex items-center gap-2 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em]">
+        <span className="font-mono text-[#F26A21] tabular-nums">
+          {item.refNumber}
+        </span>
+        <span aria-hidden="true" className="text-neutral-400 dark:text-neutral-600">
+          ·
+        </span>
+        <span className="text-neutral-800 dark:text-neutral-200">
+          {item.category}
+        </span>
+      </div>
 
-  const transition =
-    instantSnap || prefersReducedMotion ? INSTANT_TRANSITION : CARD_SPRING;
+      <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500 dark:text-neutral-400">
+        <span>{item.archiveCode}</span>
+        <span aria-hidden="true" className="hidden sm:inline">·</span>
+        <span className="hidden sm:inline">Karasuno Archive</span>
+        <Feather
+          className="w-3 h-3 text-[#F26A21]/80 ml-0.5"
+          aria-hidden="true"
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Side-column Editorial Block for Desktop 2-column Spreads (Sheets 01, 02, 04, 06).
+ */
+function SheetEditorialBlock({
+  item,
+  show,
+  prefersReducedMotion,
+  onInspect,
+  structuredRules = false,
+  closingColophon = false,
+  className = '',
+}) {
+  return (
+    <div className={`flex flex-col ${className}`}>
+      {/* Desktop Reference Number, Category & Archival Identifier */}
+      <motion.div
+        initial={false}
+        animate={show ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+        transition={{
+          duration: prefersReducedMotion ? 0 : 0.48,
+          delay: !prefersReducedMotion && show ? 0.1 : 0,
+          ease: PRINT_EASE,
+        }}
+        className="hidden lg:block"
+      >
+        <SheetMetadataStrip item={item} />
+      </motion.div>
+
+      {/* Primary Title & Description */}
+      <div className="flex flex-col justify-center">
+        <motion.h3
+          id={`memory-title-${item.id}`}
+          initial={false}
+          animate={show ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
+          transition={{
+            duration: prefersReducedMotion ? 0 : 0.52,
+            delay: !prefersReducedMotion && show ? 0.16 : 0,
+            ease: PRINT_EASE,
+          }}
+          className="font-display text-2xl sm:text-3xl lg:text-[2.6rem] uppercase leading-[0.98] tracking-wide text-neutral-900 dark:text-neutral-50 lg:mt-5 mb-2 lg:mb-3.5 text-balance"
+        >
+          {item.title}
+        </motion.h3>
+
+        <motion.div
+          initial={false}
+          animate={show ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+          transition={{
+            duration: prefersReducedMotion ? 0 : 0.52,
+            delay: !prefersReducedMotion && show ? 0.22 : 0,
+            ease: PRINT_EASE,
+          }}
+          className={
+            structuredRules
+              ? 'lg:pt-4 lg:border-t lg:border-neutral-900/10 lg:dark:border-white/10'
+              : ''
+          }
+        >
+          <p className="text-neutral-700 dark:text-neutral-300 text-xs sm:text-sm lg:text-base leading-relaxed font-normal max-w-[42ch]">
+            {item.description}
+          </p>
+
+          <div className="mt-3 sm:mt-4 lg:mt-6 flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={(e) => onInspect(item, e.currentTarget)}
+              className="inline-flex items-center gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 min-h-[40px] sm:min-h-[44px] text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-neutral-900 dark:text-neutral-100 border border-neutral-900/20 dark:border-white/20 hover:border-[#F26A21] dark:hover:border-[#F26A21] hover:text-[#F26A21] dark:hover:text-[#F26A21] active:scale-[0.98] transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
+            >
+              <Maximize2 className="w-3.5 h-3.5 text-[#F26A21]" aria-hidden="true" />
+              <span>Inspect Print</span>
+            </button>
+
+            {closingColophon && (
+              <div className="flex items-center gap-2 text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.16em] text-neutral-500 dark:text-neutral-400">
+                <span className="w-5 h-px bg-[#F26A21]/70" aria-hidden="true" />
+                <span>End of Archive</span>
+                <Feather className="w-3 h-3 text-[#F26A21]" aria-hidden="true" />
+              </div>
+            )}
+          </div>
+        </motion.div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Individual Sticky Printed Memory Sheet.
+ * - Outer <article> uses native CSS position: sticky with consistent top offset and
+ *   progressively increasing z-index so each incoming sheet completely covers the previous one.
+ * - No transforms or opacity < 1 on the sticky container itself (prevents sticky containing-block
+ *   breakage and guarantees zero bleed-through from covered sheets).
+ */
+function MemorySheet({
+  item,
+  index,
+  isActive,
+  prefersReducedMotion,
+  registerSheetNode,
+  onInspect,
+}) {
+  const { ref: inViewRef, isVisible } = useRepeatableInView({
+    entryThreshold: MOTION_TOKENS.observer.entryThreshold,
+    disabled: prefersReducedMotion,
+  });
+
+  const setCombinedRef = useCallback(
+    (node) => {
+      inViewRef.current = node;
+      registerSheetNode(index, node);
+    },
+    [inViewRef, registerSheetNode, index]
+  );
+
+  const show = prefersReducedMotion || isVisible || isActive;
+
+  // Desktop layout modes:
+  // 0: Opening Broadsheet (Artwork Left 7 / Editorial Right 5)
+  // 1: Reversed Ascent Spread (Editorial Left 5 / Artwork Right 7)
+  // 2: Centered Exhibition Plate (Centered Artwork ABOVE Split Colophon Footer)
+  // 3: Analytical Grid Spread (Artwork Left 7 / Structured Editorial Right 5)
+  // 4: Memory 05 — Team Friendship (Metadata top -> Artwork ABOVE Title & Description)
+  // 5: Closing Finale Spread (Bottom-Anchored Editorial Left 5 / Artwork Right 7)
+  const layoutMode = index;
 
   return (
-    <motion.article
-      aria-hidden={!isCenter}
-      initial={false}
-      animate={pose}
-      transition={transition}
-      onClick={() => onSelectCard(item, offset)}
-      style={{
-        zIndex,
-        pointerEvents: isInteractive ? 'auto' : 'none',
-        backfaceVisibility: 'hidden',
-        WebkitBackfaceVisibility: 'hidden',
-        willChange: Math.abs(offset) <= 2 ? 'transform, opacity' : 'auto',
-      }}
-      className={`absolute w-[90vw] sm:w-[82vw] md:w-[76vw] max-w-[390px] sm:max-w-[640px] md:max-w-[760px] lg:max-w-[880px] rounded-xl bg-white dark:bg-neutral-900 border overflow-hidden flex flex-col ${
-        isCenter
-          ? 'border-[#F26A21] dark:border-[#F26A21] shadow-[0_24px_65px_-15px_rgba(242,106,33,0.32),0_14px_35px_-10px_rgba(0,0,0,0.3)] cursor-pointer'
-          : 'border-neutral-300 dark:border-neutral-800 shadow-md hover:opacity-85 cursor-pointer'
-      }`}
+    <article
+      ref={setCombinedRef}
+      id={`memory-plate-${item.id}`}
+      data-memory-index={index}
+      aria-labelledby={`memory-title-${item.id}`}
+      style={{ zIndex: 10 + index }}
+      className="sticky top-[var(--memory-stack-top)] w-full h-[calc(100dvh-var(--memory-stack-top)-14px)] min-h-[430px] max-h-[630px] lg:h-[calc(100dvh-var(--memory-stack-top)-24px)] lg:min-h-[540px] lg:max-h-[670px] bg-[#F8F5EC] dark:bg-[#1A1918] border border-neutral-900/15 dark:border-white/12 rounded-[2px] shadow-[0_20px_50px_-18px_rgba(20,16,10,0.22)] dark:shadow-[0_24px_60px_-18px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col"
     >
-      {/* Substantially Enlarged Image Display Area with Isolated GPU Layer */}
+      {/* Subtle Paper Halftone Micro-Texture */}
       <div
-        className="relative isolate h-[340px] sm:h-[440px] md:h-[490px] lg:h-[540px] bg-neutral-950 overflow-hidden group flex items-center justify-center"
-        style={{ contain: 'layout paint' }}
-      >
-        {/* Softly blurred, enlarged background layer promoted to its own GPU layer */}
-        <img
-          src={item.image}
-          alt=""
-          aria-hidden="true"
-          decoding="async"
-          draggable={false}
-          style={{ transform: 'translate3d(0, 0, 0) scale(1.1)' }}
-          className="absolute inset-0 w-full h-full object-cover object-center blur-xl brightness-[0.45] saturate-125 opacity-90 pointer-events-none select-none"
-        />
-        {/* Subtle ambient radial vignette */}
-        <div className="absolute inset-0 bg-black/15 pointer-events-none" />
+        aria-hidden="true"
+        className="absolute inset-0 bg-halftone opacity-[0.045] dark:opacity-[0.06] pointer-events-none"
+      />
 
-        {/* Complete, uncropped foreground artwork using object-fit: contain */}
-        <img
-          src={item.image}
-          alt={item.title}
-          loading="eager"
-          decoding="async"
-          draggable={false}
-          onLoad={(e) => onImageLoad(item.id, e)}
-          className={`relative z-10 w-full h-full object-contain object-center transition-transform duration-700 drop-shadow-[0_10px_28px_rgba(0,0,0,0.65)] ${
-            isCenter ? 'group-hover:scale-[1.03]' : ''
-          }`}
-        />
+      {/* Printer Feed Hairline Accent at Top Edge of Sheet */}
+      <motion.div
+        aria-hidden="true"
+        initial={false}
+        animate={show ? { scaleX: 1, opacity: 1 } : { scaleX: 0, opacity: 0 }}
+        transition={{
+          duration: prefersReducedMotion ? 0 : 0.64,
+          delay: !prefersReducedMotion && show ? 0.04 : 0,
+          ease: PRINT_EASE,
+        }}
+        style={{ transformOrigin: 'left' }}
+        className="relative z-10 h-[2px] w-full shrink-0 bg-gradient-to-r from-[#F26A21] via-[#F26A21]/60 to-transparent"
+      />
 
-        {/* Subtle Bottom Scrim for Contrast */}
-        <div className="absolute inset-x-0 bottom-0 h-20 z-10 bg-gradient-to-t from-black/65 via-black/20 to-transparent pointer-events-none" />
-
-        {/* Category Badge & Frame Index (Live backdrop-blur reserved for active center card) */}
-        <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
-          <span
-            className={`text-white font-mono text-xs px-3 py-1 rounded border border-white/15 shadow ${
-              isCenter ? 'bg-[#101010]/85 backdrop-blur-md' : 'bg-[#101010]/90'
-            }`}
-          >
-            {item.category}
-          </span>
-          <span
-            className={`text-[#F26A21] font-mono text-xs font-bold px-2.5 py-1 rounded border border-[#F26A21]/35 ${
-              isCenter ? 'bg-[#101010]/85 backdrop-blur-md' : 'bg-[#101010]/90'
-            }`}
-          >
-            0{idx + 1} / 0{totalItems}
-          </span>
+      <div className="relative z-10 flex-1 min-h-0 p-4 sm:p-6 lg:p-9 xl:p-10 flex flex-col">
+        {/* Mobile Metadata Header (all 6 sheets follow Metadata -> Artwork -> Title -> Description) */}
+        <div className="lg:hidden shrink-0 mb-3">
+          <SheetMetadataStrip item={item} />
         </div>
 
-        {/* Hover / Active Fullscreen Affordance */}
-        {isCenter && (
-          <div className="absolute inset-0 z-20 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
-            <div className="px-4 py-2.5 bg-[#F26A21] text-white font-bold text-xs uppercase tracking-widest rounded shadow-lg flex items-center gap-2 transform group-hover:scale-105 transition-transform">
-              <Eye className="w-4 h-4" /> Inspect Frame
+        {/* Variants 0 & 3: Desktop Artwork Left (7 cols) + Editorial Right (5 cols) */}
+        {(layoutMode === 0 || layoutMode === 3) && (
+          <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3.5 sm:gap-5 lg:gap-10">
+            <div className="flex-1 min-h-0 lg:col-span-7 flex items-center justify-center">
+              <PrintedArtworkFrame
+                item={item}
+                index={index}
+                show={show}
+                prefersReducedMotion={prefersReducedMotion}
+                onInspect={onInspect}
+              />
+            </div>
+
+            <div
+              className={`shrink-0 lg:shrink lg:h-full lg:col-span-5 flex flex-col ${
+                layoutMode === 0 ? 'lg:justify-between lg:py-1' : 'lg:justify-start lg:pt-1'
+              }`}
+            >
+              <SheetEditorialBlock
+                item={item}
+                show={show}
+                prefersReducedMotion={prefersReducedMotion}
+                onInspect={onInspect}
+                structuredRules={layoutMode === 3}
+                className="lg:h-full lg:justify-between"
+              />
             </div>
           </div>
         )}
 
-        {/* Quick Expand Corner Icon on Center Card */}
-        {isCenter && (
-          <div className="absolute bottom-3 right-3 z-20 sm:opacity-85 group-hover:opacity-100 transition-opacity pointer-events-none">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-black/75 backdrop-blur-md text-white text-[11px] font-medium border border-white/15">
-              <Maximize2 className="w-3 h-3 text-[#F26A21]" />
-              <span>Click to expand</span>
+        {/* Variants 1 & 5: Desktop Editorial Left (5 cols) + Artwork Right (7 cols); Mobile keeps Artwork ABOVE Title & Description */}
+        {(layoutMode === 1 || layoutMode === 5) && (
+          <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3.5 sm:gap-5 lg:gap-10">
+            <div
+              className={`order-2 lg:order-1 shrink-0 lg:shrink lg:h-full lg:col-span-5 flex flex-col ${
+                layoutMode === 5 ? 'lg:justify-between lg:pb-1' : 'lg:justify-between lg:pt-1'
+              }`}
+            >
+              <SheetEditorialBlock
+                item={item}
+                show={show}
+                prefersReducedMotion={prefersReducedMotion}
+                onInspect={onInspect}
+                closingColophon={layoutMode === 5}
+                className="lg:h-full lg:justify-between"
+              />
+            </div>
+
+            <div className="order-1 lg:order-2 flex-1 min-h-0 lg:col-span-7 flex items-center justify-center">
+              <PrintedArtworkFrame
+                item={item}
+                index={index}
+                show={show}
+                prefersReducedMotion={prefersReducedMotion}
+                onInspect={onInspect}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Variants 2 & 4 (Memory 03 Guardian Angel & Memory 05 Team Friendship):
+            1. Metadata strip at top
+            2. Large Artwork positioned ABOVE Title & Description
+            3. Title + Description + Inspect Print colophon below */}
+        {(layoutMode === 2 || layoutMode === 4) && (
+          <div className="flex-1 min-h-0 flex flex-col gap-3.5 sm:gap-4 lg:gap-5">
+            {/* Desktop Metadata Strip above Artwork for Sheet 05 (and Sheet 03 uses bottom colophon or top strip cleanly) */}
+            {layoutMode === 4 && (
+              <motion.div
+                initial={false}
+                animate={show ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : 0.45,
+                  delay: !prefersReducedMotion && show ? 0.08 : 0,
+                  ease: PRINT_EASE,
+                }}
+                className="hidden lg:block shrink-0"
+              >
+                <SheetMetadataStrip item={item} />
+              </motion.div>
+            )}
+
+            {/* Large Artwork ABOVE Title & Description */}
+            <div className="flex-1 min-h-0 flex items-center justify-center">
+              <PrintedArtworkFrame
+                item={item}
+                index={index}
+                show={show}
+                prefersReducedMotion={prefersReducedMotion}
+                onInspect={onInspect}
+                className="max-w-[540px]"
+              />
+            </div>
+
+            {/* Bottom Colophon: Title & Description below Artwork */}
+            <div className="shrink-0 pt-2.5 sm:pt-3.5 border-t border-neutral-900/12 dark:border-white/12 grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-4 lg:gap-8 items-end">
+              <motion.div
+                initial={false}
+                animate={show ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : 0.5,
+                  delay: !prefersReducedMotion && show ? 0.14 : 0,
+                  ease: PRINT_EASE,
+                }}
+                className="lg:col-span-6"
+              >
+                {layoutMode === 2 && (
+                  <div className="hidden lg:flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.18em] mb-2">
+                    <span className="font-mono text-[#F26A21] tabular-nums">
+                      {item.refNumber}
+                    </span>
+                    <span aria-hidden="true" className="text-neutral-400 dark:text-neutral-600">
+                      ·
+                    </span>
+                    <span className="text-neutral-800 dark:text-neutral-200">
+                      {item.category}
+                    </span>
+                    <span aria-hidden="true" className="text-neutral-400 dark:text-neutral-600">
+                      ·
+                    </span>
+                    <span className="text-neutral-500 dark:text-neutral-400">
+                      {item.archiveCode}
+                    </span>
+                  </div>
+                )}
+                <h3
+                  id={`memory-title-${item.id}`}
+                  className="font-display text-2xl sm:text-3xl lg:text-[2.45rem] uppercase leading-[0.98] tracking-wide text-neutral-900 dark:text-neutral-50 text-balance"
+                >
+                  {item.title}
+                </h3>
+              </motion.div>
+
+              <motion.div
+                initial={false}
+                animate={show ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
+                transition={{
+                  duration: prefersReducedMotion ? 0 : 0.52,
+                  delay: !prefersReducedMotion && show ? 0.2 : 0,
+                  ease: PRINT_EASE,
+                }}
+                className="lg:col-span-6 flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-center lg:items-start xl:items-center justify-between gap-3"
+              >
+                <p className="text-neutral-700 dark:text-neutral-300 text-xs sm:text-sm leading-relaxed font-normal max-w-[40ch]">
+                  {item.description}
+                </p>
+                <button
+                  type="button"
+                  onClick={(e) => onInspect(item, e.currentTarget)}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 sm:px-4 sm:py-2.5 min-h-[40px] sm:min-h-[44px] text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] text-neutral-900 dark:text-neutral-100 border border-neutral-900/20 dark:border-white/20 hover:border-[#F26A21] dark:hover:border-[#F26A21] hover:text-[#F26A21] dark:hover:text-[#F26A21] active:scale-[0.98] transition-colors duration-200 cursor-pointer shrink-0 self-start focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
+                >
+                  <Maximize2
+                    className="w-3.5 h-3.5 text-[#F26A21]"
+                    aria-hidden="true"
+                  />
+                  <span>Inspect Print</span>
+                </button>
+              </motion.div>
             </div>
           </div>
         )}
       </div>
-
-      {/* Compact, Balanced Caption & Description Footer */}
-      <div className="px-5 py-4 sm:px-6 sm:py-5 bg-white dark:bg-neutral-900 flex flex-col justify-between">
-        <div className="flex items-baseline justify-between gap-3 mb-1">
-          <h3
-            className={`font-display text-2xl sm:text-3xl tracking-wide ${
-              isCenter
-                ? 'text-neutral-900 dark:text-neutral-50'
-                : 'text-neutral-700 dark:text-neutral-300'
-            }`}
-          >
-            {item.title}
-          </h3>
-          <span className="text-xs font-semibold uppercase tracking-widest text-[#F26A21] shrink-0">
-            {item.category}
-          </span>
-        </div>
-        <p className="text-neutral-700 dark:text-neutral-300 text-sm sm:text-base font-normal line-clamp-2">
-          {item.description}
-        </p>
-      </div>
-    </motion.article>
+    </article>
   );
-});
+}
 
 export default function Gallery() {
-  const [{ current: virtualIndex, prev: prevVirtualIndex }, setVirtualNav] =
-    useState({ current: 0, prev: 0 });
+  const [activeIndex, setActiveIndex] = useState(0);
   const [activeImage, setActiveImage] = useState(null);
-  const [imageRatios, setImageRatios] = useState({});
-  const [viewport, setViewport] = useState({ width: 1280, height: 800 });
+
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const stackRef = useRef(null);
+  const sheetNodesRef = useRef([]);
+  const closeButtonRef = useRef(null);
+  const lastTriggerRef = useRef(null);
+  const touchStartXRef = useRef(null);
+  const touchStartYRef = useRef(null);
 
   const totalItems = GALLERY_ITEMS.length;
-  const activeIndex = ((virtualIndex % totalItems) + totalItems) % totalItems;
-  const prefersReducedMotion = usePrefersReducedMotion();
 
-  const carouselRegionRef = useRef(null);
-  const pointerStartX = useRef(null);
-  const pointerStartY = useRef(null);
-  const pointerDeltaX = useRef(0);
-  const isMouseDraggingRef = useRef(false);
-  const hasDraggedRef = useRef(false);
-  const activeImageRef = useRef(null);
-  const imageRatiosRef = useRef({});
-  const dragOffsetX = useMotionValue(0);
+  const registerSheetNode = useCallback((idx, node) => {
+    sheetNodesRef.current[idx] = node;
+  }, []);
 
+  /**
+   * Read the resolved CSS --memory-stack-top offset and stack geometry
+   * so both scroll tracking and Archive Index click jumps remain accurate
+   * even while cards are overlapping via position: sticky.
+   */
+  const getStackGeometry = useCallback(() => {
+    const stackEl = stackRef.current;
+    const firstSheet = sheetNodesRef.current[0];
+    if (!stackEl || !firstSheet) return null;
+
+    const stackRect = stackEl.getBoundingClientRect();
+    const stackTopInDoc = stackRect.top + window.scrollY;
+    const sheetHeight = firstSheet.offsetHeight || firstSheet.getBoundingClientRect().height;
+    const computedStack = getComputedStyle(stackEl);
+    const rowGap = Number.parseFloat(computedStack.rowGap || '0') || 0;
+    const computedSheetTop = Number.parseFloat(getComputedStyle(firstSheet).top || '0');
+    const stickyTop = Number.isFinite(computedSheetTop) ? computedSheetTop : 92;
+
+    return {
+      stackTopInDoc,
+      sheetHeight,
+      rowGap,
+      step: sheetHeight + rowGap,
+      stickyTop,
+    };
+  }, []);
+
+  // Deterministic scroll-position tracker for the sticky card stack
   useEffect(() => {
-    activeImageRef.current = activeImage;
-  }, [activeImage]);
+    if (typeof window === 'undefined') return undefined;
 
-  // Track viewport width (and height only when lightbox is open or width changes)
-  // so mobile URL-bar scroll resizing never forces gallery re-renders
-  useEffect(() => {
-    const updateViewport = () => {
-      const nextW = window.innerWidth;
-      const nextH = window.innerHeight;
-      setViewport((prev) => {
-        if (prev.width === nextW && !activeImageRef.current) {
-          return prev;
-        }
-        if (prev.width === nextW && prev.height === nextH) {
-          return prev;
-        }
-        return { width: nextW, height: nextH };
+    let rafId = null;
+
+    const updateActiveFromScroll = () => {
+      const geom = getStackGeometry();
+      if (!geom || geom.step <= 0) return;
+
+      const progressPx = window.scrollY + geom.stickyTop - geom.stackTopInDoc;
+      const rawIdx = Math.floor((progressPx + geom.step * 0.55) / geom.step);
+      const clampedIdx = Math.max(0, Math.min(totalItems - 1, rawIdx));
+
+      setActiveIndex((prev) => (prev !== clampedIdx ? clampedIdx : prev));
+    };
+
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        updateActiveFromScroll();
+        rafId = null;
       });
     };
-    updateViewport();
-    window.addEventListener('resize', updateViewport, { passive: true });
-    return () => window.removeEventListener('resize', updateViewport);
-  }, []);
 
-  const recordImageDimensions = useCallback((id, e) => {
-    if (imageRatiosRef.current[id]) return;
-    const img = e.currentTarget;
-    if (img && img.naturalWidth && img.naturalHeight) {
-      const ratio = img.naturalWidth / img.naturalHeight;
-      imageRatiosRef.current[id] = ratio;
-      setImageRatios((prev) => {
-        if (prev[id] && Math.abs(prev[id] - ratio) < 0.01) return prev;
-        return { ...prev, [id]: ratio };
+    updateActiveFromScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [getStackGeometry, totalItems]);
+
+  const scrollToMemory = useCallback(
+    (idx) => {
+      const geom = getStackGeometry();
+      if (!geom) return;
+
+      const targetScrollY = geom.stackTopInDoc + idx * geom.step - geom.stickyTop;
+
+      window.scrollTo({
+        top: Math.max(0, targetScrollY),
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
       });
-    }
-  }, []);
-
-  const goNext = useCallback(() => {
-    setVirtualNav((state) => ({
-      prev: state.current,
-      current: state.current + 1,
-    }));
-  }, []);
-
-  const goPrev = useCallback(() => {
-    setVirtualNav((state) => ({
-      prev: state.current,
-      current: state.current - 1,
-    }));
-  }, []);
-
-  const goToSlide = useCallback(
-    (targetIdx) => {
-      setVirtualNav((state) => {
-        const currentMod =
-          ((state.current % totalItems) + totalItems) % totalItems;
-        let delta = targetIdx - currentMod;
-        if (delta > totalItems / 2) delta -= totalItems;
-        if (delta <= -totalItems / 2) delta += totalItems;
-        if (delta === 0) return state;
-        return {
-          prev: state.current,
-          current: state.current + delta,
-        };
-      });
+      setActiveIndex(idx);
     },
-    [totalItems]
+    [getStackGeometry, prefersReducedMotion]
   );
 
-  // Keyboard navigation when lightbox is open
+  const openViewer = useCallback((item, triggerEl) => {
+    lastTriggerRef.current = triggerEl || document.activeElement;
+    setActiveImage(item);
+  }, []);
+
+  const closeViewer = useCallback(() => {
+    setActiveImage(null);
+    requestAnimationFrame(() => {
+      if (lastTriggerRef.current && typeof lastTriggerRef.current.focus === 'function') {
+        lastTriggerRef.current.focus();
+      }
+    });
+  }, []);
+
+  // Keyboard accessibility & focus management for fullscreen artwork viewer
   useEffect(() => {
     if (!activeImage) return undefined;
+
+    const focusFrame = requestAnimationFrame(() => {
+      closeButtonRef.current?.focus();
+    });
+
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        setActiveImage(null);
+        e.preventDefault();
+        closeViewer();
       } else if (e.key === 'ArrowRight') {
-        const nextIdx = (activeIndex + 1) % totalItems;
-        setVirtualNav((state) => ({
-          prev: state.current,
-          current: state.current + 1,
-        }));
+        e.preventDefault();
+        const currIdx = GALLERY_ITEMS.findIndex((i) => i.id === activeImage.id);
+        const nextIdx = (currIdx + 1) % totalItems;
         setActiveImage(GALLERY_ITEMS[nextIdx]);
       } else if (e.key === 'ArrowLeft') {
-        const prevIdx = (activeIndex - 1 + totalItems) % totalItems;
-        setVirtualNav((state) => ({
-          prev: state.current,
-          current: state.current - 1,
-        }));
+        e.preventDefault();
+        const currIdx = GALLERY_ITEMS.findIndex((i) => i.id === activeImage.id);
+        const prevIdx = (currIdx - 1 + totalItems) % totalItems;
         setActiveImage(GALLERY_ITEMS[prevIdx]);
       }
     };
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeImage, activeIndex, totalItems]);
-
-  const snapDragTrackBack = useCallback(() => {
-    if (prefersReducedMotion) {
-      dragOffsetX.set(0);
-    } else {
-      animate(dragOffsetX, 0, {
-        type: 'spring',
-        stiffness: 340,
-        damping: 32,
-      });
-    }
-  }, [dragOffsetX, prefersReducedMotion]);
-
-  // Touch & Mouse Drag Handlers (zero React state updates during pointer movement)
-  const handleTouchStart = (e) => {
-    if (!e.touches || e.touches.length === 0) return;
-    pointerStartX.current = e.touches[0].clientX;
-    pointerStartY.current = e.touches[0].clientY;
-    pointerDeltaX.current = 0;
-    hasDraggedRef.current = false;
-  };
-
-  const handleTouchMove = (e) => {
-    if (
-      pointerStartX.current === null ||
-      !e.touches ||
-      e.touches.length === 0
-    ) {
-      return;
-    }
-    const dx = e.touches[0].clientX - pointerStartX.current;
-    const dy = e.touches[0].clientY - pointerStartY.current;
-    // Only engage horizontal drag feedback when horizontal delta leads vertical scroll
-    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
-      hasDraggedRef.current = true;
-      pointerDeltaX.current = dx;
-      if (!prefersReducedMotion) {
-        const clamped = Math.max(-90, Math.min(90, dx * 0.42));
-        dragOffsetX.set(clamped);
-      }
-    }
-  };
-
-  const handleTouchEnd = () => {
-    if (pointerStartX.current !== null && Math.abs(pointerDeltaX.current) > 42) {
-      if (pointerDeltaX.current < 0) {
-        goNext();
-      } else {
-        goPrev();
-      }
-    }
-    snapDragTrackBack();
-    pointerStartX.current = null;
-    pointerStartY.current = null;
-    pointerDeltaX.current = 0;
-    if (hasDraggedRef.current) {
-      setTimeout(() => {
-        hasDraggedRef.current = false;
-      }, 60);
-    }
-  };
-
-  const handleMouseDown = (e) => {
-    if (e.button !== 0) return;
-    pointerStartX.current = e.clientX;
-    pointerDeltaX.current = 0;
-    hasDraggedRef.current = false;
-    isMouseDraggingRef.current = true;
-    if (carouselRegionRef.current) {
-      carouselRegionRef.current.classList.remove('cursor-grab');
-      carouselRegionRef.current.classList.add('cursor-grabbing');
-    }
-  };
-
-  const handleMouseMove = (e) => {
-    if (!isMouseDraggingRef.current || pointerStartX.current === null) return;
-    const dx = e.clientX - pointerStartX.current;
-    pointerDeltaX.current = dx;
-    if (Math.abs(dx) > 10) {
-      hasDraggedRef.current = true;
-      if (!prefersReducedMotion) {
-        const clamped = Math.max(-90, Math.min(90, dx * 0.35));
-        dragOffsetX.set(clamped);
-      }
-    }
-  };
-
-  const handleMouseUp = () => {
-    if (!isMouseDraggingRef.current) return;
-    isMouseDraggingRef.current = false;
-    if (carouselRegionRef.current) {
-      carouselRegionRef.current.classList.remove('cursor-grabbing');
-      carouselRegionRef.current.classList.add('cursor-grab');
-    }
-    if (Math.abs(pointerDeltaX.current) > 50) {
-      if (pointerDeltaX.current < 0) {
-        goNext();
-      } else {
-        goPrev();
-      }
-    }
-    snapDragTrackBack();
-    pointerStartX.current = null;
-    pointerDeltaX.current = 0;
-    if (hasDraggedRef.current) {
-      setTimeout(() => {
-        hasDraggedRef.current = false;
-      }, 60);
-    }
-  };
-
-  const handleCardClick = useCallback((item, offset) => {
-    if (hasDraggedRef.current) {
-      hasDraggedRef.current = false;
-      return;
-    }
-    if (offset === 0) {
-      setActiveImage(item);
-    } else if (offset !== 0) {
-      setVirtualNav((state) => ({
-        prev: state.current,
-        current: state.current + offset,
-      }));
-    }
-  }, []);
-
-  const handleCarouselKeyDown = (e) => {
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      goNext();
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      goPrev();
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      setActiveImage(GALLERY_ITEMS[activeIndex]);
-    }
-  };
-
-  // Calculate dynamic fullscreen modal dimensions adapted to the active image's natural aspect ratio
-  const getLightboxDimensions = () => {
-    if (!activeImage) return { width: 880, imageHeight: 540 };
-    const ratio = imageRatios[activeImage.id] || 1.33;
-    const isMobile = viewport.width < 640;
-
-    const horizontalMargin = isMobile ? 16 : 64;
-    const captionReserve = isMobile ? 116 : 104;
-    const verticalMargin = isMobile ? 24 : 56;
-
-    const maxAvailW = Math.min(viewport.width - horizontalMargin, 1280);
-    const maxAvailH = Math.max(
-      viewport.height - captionReserve - verticalMargin,
-      260
-    );
-
-    let fitW = maxAvailW;
-    let fitH = fitW / ratio;
-
-    if (fitH > maxAvailH) {
-      fitH = maxAvailH;
-      fitW = fitH * ratio;
-    }
-
-    const minCardWidth = isMobile
-      ? Math.min(280, maxAvailW)
-      : Math.min(380, maxAvailW);
-    return {
-      width: Math.round(Math.max(fitW, minCardWidth)),
-      imageHeight: Math.round(fitH),
+    return () => {
+      cancelAnimationFrame(focusFrame);
+      window.removeEventListener('keydown', handleKeyDown);
     };
-  };
+  }, [activeImage, totalItems, closeViewer]);
 
-  const lightboxDims = getLightboxDimensions();
+  const activeViewerIdx = activeImage
+    ? GALLERY_ITEMS.findIndex((i) => i.id === activeImage.id)
+    : -1;
 
   return (
     <section
       id="gallery"
-      className="py-24 sm:py-28 px-2 sm:px-6 bg-[#EAE5D9] dark:bg-[#141414] relative overflow-hidden transition-colors border-b border-neutral-300 dark:border-neutral-800"
+      className="[--memory-stack-top:calc(var(--nav-height,72px)+42px)] lg:[--memory-stack-top:calc(var(--nav-height,72px)+20px)] pt-24 sm:pt-32 pb-16 sm:pb-24 px-4 sm:px-6 lg:px-10 bg-[#EAE5D9] dark:bg-[#141414] relative transition-colors border-b border-neutral-300 dark:border-neutral-800 overflow-x-clip"
     >
-      {/* Subtle Manga Halftone Pattern */}
-      <div className="absolute inset-0 bg-halftone opacity-10 pointer-events-none" />
-
-      {/* Galaxy / Orbital Atmosphere Layer */}
-      <OrbitAtmosphere />
+      {/* Subtle Manga Halftone Paper Texture */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-halftone opacity-10 pointer-events-none"
+      />
 
       <div className="max-w-7xl mx-auto relative z-10">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 px-2">
+        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-16 px-2">
           <ScrollReveal
             variant="eyebrow"
-            className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#F26A21] mb-4"
+            className="flex flex-wrap items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#F26A21] mb-4"
           >
-            <span>Archive</span>
+            <span>The Karasuno Memory Archive</span>
             <span aria-hidden="true">·</span>
-            <span>Visual Monograph</span>
+            <span>Six Printed Memories</span>
           </ScrollReveal>
 
           <HeadingReveal
             as="h2"
             primaryText="FRAMES THAT LIVE"
             accentText="FOREVER"
-            className="font-display text-5xl sm:text-7xl tracking-tight text-neutral-900 dark:text-neutral-50 mb-6"
+            className="font-display text-5xl sm:text-7xl tracking-tight text-neutral-900 dark:text-neutral-50 mb-6 text-balance"
           />
 
           <LeadTextReveal
-            text="Iconic anime moments, emotional character triumphs, and high-velocity volleyball action sequences. Drag, swipe, or use the orbital controls, then click the active frame to inspect in full screen."
+            text="Six unforgettable moments. Six individual printed memories. One continuous visual experience."
             className="text-neutral-700 dark:text-neutral-300 text-base sm:text-lg font-normal"
           />
         </div>
 
-        {/* Asymmetric Curved Ribbon Carousel wrapped in Repeatable ScrollReveal */}
-        <ScrollReveal variant="scale-up" delay={0.08}>
-          <div
-            ref={carouselRegionRef}
-            role="region"
-            aria-roledescription="carousel"
-            aria-label="Frames That Live Forever visual gallery"
-            tabIndex={0}
-            onKeyDown={handleCarouselKeyDown}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-            onTouchCancel={handleTouchEnd}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUp}
-            onMouseLeave={handleMouseUp}
-            className="relative w-full h-[520px] sm:h-[630px] md:h-[680px] lg:h-[730px] flex items-center justify-center select-none cursor-grab focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] rounded-xl"
-            style={{ touchAction: 'pan-y' }}
+        {/* Mobile Compact Horizontal Archive Progress Indicator */}
+        <div className="lg:hidden sticky top-[var(--nav-height,72px)] z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 mb-5 bg-[#EAE5D9]/95 dark:bg-[#141414]/95 backdrop-blur-md border-y border-neutral-900/10 dark:border-white/10">
+          <nav
+            aria-label="Archive memory progress"
+            className="relative flex items-center justify-between h-8"
           >
-            {/* Subtle Theme-Aware Liquid-Glass Side Wings Framing the Curved Gallery */}
-            <div
-              aria-hidden="true"
-              className="gallery-glass-wing-left pointer-events-none absolute left-0 sm:left-2 lg:left-4 top-[18%] bottom-[10%] w-12 sm:w-36 md:w-52 lg:w-72 rounded-r-[64px] sm:rounded-r-[112px] rounded-l-2xl -rotate-2 z-[2] transition-colors duration-300"
-            />
-            <div
-              aria-hidden="true"
-              className="gallery-glass-wing-right pointer-events-none absolute right-0 sm:right-2 lg:right-4 top-[10%] bottom-[18%] w-12 sm:w-36 md:w-52 lg:w-72 rounded-l-[64px] sm:rounded-l-[112px] rounded-r-2xl rotate-2 z-[2] transition-colors duration-300"
-            />
+            {GALLERY_ITEMS.map((item, idx) => {
+              const isActive = idx === activeIndex;
+              const num = String(idx + 1).padStart(2, '0');
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => scrollToMemory(idx)}
+                  aria-label={`Jump to memory ${num}: ${item.title}`}
+                  aria-current={isActive ? 'step' : undefined}
+                  className={`relative flex-1 h-full flex items-center justify-center gap-1 font-mono text-[11px] tabular-nums transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] ${
+                    isActive
+                      ? 'text-[#F26A21] font-bold'
+                      : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200'
+                  }`}
+                >
+                  <span>{num}</span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0 inset-x-2 h-[2px] bg-[#F26A21]"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
 
-            {/* Desktop & Tablet Previous Arrow — Selective Theme-Aware Glass Control */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                goPrev();
-              }}
-              aria-label="Previous gallery frame"
-              className="hidden sm:flex items-center justify-center w-12 h-12 rounded-full glass-control text-neutral-900 dark:text-white hover:bg-[#F26A21] hover:text-white dark:hover:bg-[#F26A21] active:scale-95 transition-all duration-200 absolute left-1 md:left-3 lg:left-6 z-40 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
-            >
-              <ChevronLeft className="w-6 h-6" />
-            </button>
-
-            {/* Desktop & Tablet Next Arrow — Selective Theme-Aware Glass Control */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                goNext();
-              }}
-              aria-label="Next gallery frame"
-              className="hidden sm:flex items-center justify-center w-12 h-12 rounded-full glass-control text-neutral-900 dark:text-white hover:bg-[#F26A21] hover:text-white dark:hover:bg-[#F26A21] active:scale-95 transition-all duration-200 absolute right-1 md:right-3 lg:right-6 z-40 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
-            >
-              <ChevronRight className="w-6 h-6" />
-            </button>
-
-            {/* Carousel Track Cards (Fixed 7-Slot Pool + GPU Drag Track) */}
-            <motion.div
-              style={{ x: dragOffsetX }}
-              className="relative z-10 w-full h-full flex items-center justify-center overflow-visible"
-            >
-              {SLOT_IDS.map((slotId) => {
-                const delta = (((slotId - virtualIndex) % 7) + 7) % 7;
-                const offset = delta > 3 ? delta - 7 : delta;
-                const vIdx = virtualIndex + offset;
-
-                const prevDelta = (((slotId - prevVirtualIndex) % 7) + 7) % 7;
-                const prevOffset = prevDelta > 3 ? prevDelta - 7 : prevDelta;
-                const prevVIdx = prevVirtualIndex + prevOffset;
-
-                const instantSnap = vIdx !== prevVIdx;
-                const idx = ((vIdx % totalItems) + totalItems) % totalItems;
-                const item = GALLERY_ITEMS[idx];
-
-                const { pose, zIndex } = getCurvedCardPose(
-                  offset,
-                  viewport.width,
-                  prefersReducedMotion
-                );
-
-                return (
-                  <GalleryCard
-                    key={slotId}
-                    item={item}
-                    idx={idx}
-                    totalItems={totalItems}
-                    offset={offset}
-                    pose={pose}
-                    zIndex={zIndex}
-                    instantSnap={instantSnap}
-                    prefersReducedMotion={prefersReducedMotion}
-                    onSelectCard={handleCardClick}
-                    onImageLoad={recordImageDimensions}
-                  />
-                );
-              })}
-            </motion.div>
-          </div>
-        </ScrollReveal>
-
-        {/* Carousel Controls & Pagination Indicators — Selective Glassmorphism */}
-        <ScrollReveal
-          variant="fade-up"
-          delay={0.14}
-          className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6"
-        >
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={goPrev}
-              aria-label="Previous frame"
-              className="sm:hidden flex items-center justify-center w-10 h-10 rounded-full glass-control text-neutral-900 dark:text-white active:bg-[#F26A21] active:text-white active:scale-95 transition-all"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-
-            <div
-              role="tablist"
-              aria-label="Gallery slide indicators"
-              className="flex items-center gap-2.5 px-4 py-2 rounded-full glass-control"
-            >
-              {GALLERY_ITEMS.map((item, idx) => {
-                const isActive = idx === activeIndex;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`View frame ${idx + 1}: ${item.title}`}
-                    onClick={() => goToSlide(idx)}
-                    className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] ${
-                      isActive
-                        ? 'w-8 bg-[#F26A21] shadow-[0_0_8px_rgba(242,106,33,0.6)]'
-                        : 'w-2.5 bg-neutral-400 dark:bg-neutral-600 hover:bg-neutral-600 dark:hover:bg-neutral-400'
-                    }`}
-                  />
-                );
-              })}
+        {/* Archive Layout: Sticky Desktop Side Progress Rail + Overlapping Sticky Memory Stack */}
+        <div className="flex flex-col lg:flex-row gap-8 lg:gap-10 xl:gap-14 items-start">
+          {/* Desktop Slim Vertical Archive Progress Indicator */}
+          <aside
+            aria-label="Archive progress index"
+            className="hidden lg:block lg:w-40 xl:w-44 shrink-0 sticky top-[var(--memory-stack-top)] self-start pt-2"
+          >
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-500 dark:text-neutral-400 mb-5">
+              <Feather className="w-3.5 h-3.5 text-[#F26A21]" aria-hidden="true" />
+              <span>Archive Index</span>
             </div>
 
-            <button
-              type="button"
-              onClick={goNext}
-              aria-label="Next frame"
-              className="sm:hidden flex items-center justify-center w-10 h-10 rounded-full glass-control text-neutral-900 dark:text-white active:bg-[#F26A21] active:text-white active:scale-95 transition-all"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
+            <div className="relative pl-4">
+              {/* Vertical Track Line */}
+              <div
+                aria-hidden="true"
+                className="absolute left-0 top-1.5 bottom-1.5 w-px bg-neutral-900/14 dark:bg-white/14"
+              >
+                <motion.div
+                  initial={false}
+                  animate={{ scaleY: (activeIndex + 1) / totalItems }}
+                  transition={{
+                    duration: prefersReducedMotion ? 0 : 0.35,
+                    ease: PRINT_EASE,
+                  }}
+                  style={{ transformOrigin: 'top' }}
+                  className="w-[1.5px] -ml-[0.25px] h-full bg-[#F26A21]"
+                />
+              </div>
+
+              <ol className="flex flex-col gap-3.5">
+                {GALLERY_ITEMS.map((item, idx) => {
+                  const isActive = idx === activeIndex;
+                  const num = String(idx + 1).padStart(2, '0');
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => scrollToMemory(idx)}
+                        aria-current={isActive ? 'step' : undefined}
+                        className="group relative w-full text-left flex items-center gap-2.5 py-1 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`absolute -left-4 h-px transition-all duration-200 ${
+                            isActive
+                              ? 'w-3 bg-[#F26A21]'
+                              : 'w-1.5 bg-neutral-900/25 dark:bg-white/25 group-hover:w-2.5'
+                          }`}
+                        />
+                        <span
+                          className={`font-mono text-xs tabular-nums transition-colors duration-200 ${
+                            isActive
+                              ? 'text-[#F26A21] font-bold'
+                              : 'text-neutral-500 dark:text-neutral-400 group-hover:text-neutral-900 dark:group-hover:text-neutral-200'
+                          }`}
+                        >
+                          {num}
+                        </span>
+                        <span
+                          className={`text-[11px] font-semibold uppercase tracking-[0.14em] truncate transition-colors duration-200 ${
+                            isActive
+                              ? 'text-neutral-900 dark:text-neutral-100'
+                              : 'text-neutral-500 dark:text-neutral-500 group-hover:text-neutral-800 dark:group-hover:text-neutral-300'
+                          }`}
+                        >
+                          {item.category}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+
+            <div className="mt-7 pt-4 border-t border-neutral-900/10 dark:border-white/10 font-mono text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
+              <span className="text-[#F26A21] font-bold">
+                {String(activeIndex + 1).padStart(2, '0')}
+              </span>{' '}
+              / {String(totalItems).padStart(2, '0')} Printed
+            </div>
+          </aside>
+
+          {/* Overlapping Sticky-Card Memory Stack (All 6 sheets are direct siblings so each sticks and completely covers the previous) */}
+          <div
+            ref={stackRef}
+            className="relative flex-1 w-full min-w-0 flex flex-col gap-10 sm:gap-14 lg:gap-20 pb-24 sm:pb-32 lg:pb-44"
+          >
+            {GALLERY_ITEMS.map((item, idx) => (
+              <MemorySheet
+                key={item.id}
+                item={item}
+                index={idx}
+                isActive={idx === activeIndex}
+                prefersReducedMotion={prefersReducedMotion}
+                registerSheetNode={registerSheetNode}
+                onInspect={openViewer}
+              />
+            ))}
           </div>
-        </ScrollReveal>
+        </div>
       </div>
 
-      {/* Dynamic Aspect-Ratio Fullscreen Lightbox Modal */}
+      {/* Fullscreen Artwork Expansion Viewer */}
       <AnimatePresence>
         {activeImage && (
           <motion.div
-            initial={{ opacity: 0 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lightbox-title"
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setActiveImage(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-black/92 backdrop-blur-md"
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.22 }}
+            onClick={closeViewer}
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/92 backdrop-blur-md"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              initial={
+                prefersReducedMotion
+                  ? false
+                  : { opacity: 0, scale: 0.97, y: 10 }
+              }
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                width: `${lightboxDims.width}px`,
-                maxWidth: '96vw',
+              exit={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, scale: 0.97, y: 10 }
+              }
+              transition={{
+                duration: prefersReducedMotion ? 0 : 0.24,
+                ease: PRINT_EASE,
               }}
-              className="relative bg-neutral-950 border border-neutral-800 rounded-xl overflow-hidden shadow-[0_25px_80px_rgba(0,0,0,0.85)] flex flex-col transition-[width] duration-200"
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-4xl max-h-[94dvh] bg-[#141413] border border-white/12 rounded-[2px] overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.88)] flex flex-col"
             >
-              {/* Top-Right Close Button */}
+              {/* Top-Right Close Control */}
               <button
+                ref={closeButtonRef}
                 type="button"
-                onClick={() => setActiveImage(null)}
-                aria-label="Close lightbox"
-                className="absolute top-3 right-3 z-30 p-2.5 rounded-full bg-black/80 backdrop-blur-md text-white border border-white/15 hover:bg-[#F26A21] hover:border-[#F26A21] active:scale-95 transition-all cursor-pointer shadow-lg"
+                onClick={closeViewer}
+                aria-label="Close fullscreen print view"
+                className="absolute top-3 right-3 z-30 w-11 h-11 flex items-center justify-center bg-black/80 text-white border border-white/15 hover:bg-[#F26A21] hover:border-[#F26A21] active:scale-95 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
               >
                 <X className="w-5 h-5" />
               </button>
 
-              {/* Dynamic Image Viewport Sized to the Selected Image's Aspect Ratio */}
+              {/* Uncropped Original Artwork Container */}
               <div
-                style={{
-                  height: `${lightboxDims.imageHeight}px`,
-                  maxHeight: '80vh',
+                onTouchStart={(e) => {
+                  if (!e.touches || e.touches.length === 0) return;
+                  touchStartXRef.current = e.touches[0].clientX;
+                  touchStartYRef.current = e.touches[0].clientY;
                 }}
-                className="relative w-full bg-neutral-950 flex items-center justify-center overflow-hidden select-none"
+                onTouchEnd={(e) => {
+                  if (
+                    touchStartXRef.current === null ||
+                    touchStartYRef.current === null ||
+                    !e.changedTouches ||
+                    e.changedTouches.length === 0
+                  ) {
+                    return;
+                  }
+                  const dx = e.changedTouches[0].clientX - touchStartXRef.current;
+                  const dy = e.changedTouches[0].clientY - touchStartYRef.current;
+                  touchStartXRef.current = null;
+                  touchStartYRef.current = null;
+                  if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+                    const nextIdx =
+                      dx < 0
+                        ? (activeViewerIdx + 1) % totalItems
+                        : (activeViewerIdx - 1 + totalItems) % totalItems;
+                    setActiveImage(GALLERY_ITEMS[nextIdx]);
+                  }
+                }}
+                className="relative w-full flex-1 min-h-0 bg-[#0D0D0C] flex items-center justify-center p-2 sm:p-5 overflow-hidden"
               >
-                {/* Soft ambient background fill in case the caption min-width exceeds a very narrow portrait */}
                 <img
                   src={activeImage.image}
-                  alt=""
-                  aria-hidden="true"
+                  alt={`${activeImage.title} — ${activeImage.category}`}
+                  width={activeImage.width}
+                  height={activeImage.height}
                   decoding="async"
-                  className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl brightness-[0.3] opacity-70 pointer-events-none"
-                />
-                <img
-                  src={activeImage.image}
-                  alt={activeImage.title}
-                  decoding="async"
-                  onLoad={(e) => recordImageDimensions(activeImage.id, e)}
-                  className="relative z-10 w-full h-full object-contain object-center"
+                  referrerPolicy="no-referrer"
+                  className="max-w-full max-h-[68dvh] sm:max-h-[72dvh] w-auto h-auto object-contain object-center select-none"
                 />
               </div>
 
-              {/* Lightbox Metadata Bar */}
-              <div className="px-4 py-3.5 sm:px-6 sm:py-4 bg-neutral-900/95 backdrop-blur-md border-t border-neutral-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              {/* Archival Caption & Navigation Bar */}
+              <div className="px-4 py-3.5 sm:px-6 sm:py-4 bg-[#191817] border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <span className="text-[11px] uppercase tracking-widest text-[#F26A21] font-bold">
+                  <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] mb-1">
+                    <span className="font-mono text-[#F26A21] tabular-nums">
+                      {activeImage.refNumber}
+                    </span>
+                    <span aria-hidden="true" className="text-neutral-600">
+                      ·
+                    </span>
+                    <span className="text-neutral-300">
                       {activeImage.category}
                     </span>
                   </div>
-                  <h3 className="font-display text-2xl sm:text-3xl text-white tracking-wide leading-tight">
+                  <h3
+                    id="lightbox-title"
+                    className="font-display text-2xl sm:text-3xl text-white tracking-wide leading-tight"
+                  >
                     {activeImage.title}
                   </h3>
-                  <p className="text-neutral-300 text-xs sm:text-sm mt-0.5">
+                  <p className="text-neutral-300 text-xs sm:text-sm mt-1 max-w-[60ch]">
                     {activeImage.description}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveImage(null)}
-                  className="px-4 py-2 bg-[#F26A21] hover:bg-[#d55512] active:scale-95 text-white text-xs font-bold uppercase tracking-wider rounded transition-all whitespace-nowrap cursor-pointer shrink-0 self-end sm:self-center"
-                >
-                  Close View
-                </button>
+
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const prevIdx =
+                        (activeViewerIdx - 1 + totalItems) % totalItems;
+                      setActiveImage(GALLERY_ITEMS[prevIdx]);
+                    }}
+                    aria-label="Previous print"
+                    className="w-11 h-11 flex items-center justify-center border border-white/15 text-neutral-200 hover:border-[#F26A21] hover:text-[#F26A21] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextIdx = (activeViewerIdx + 1) % totalItems;
+                      setActiveImage(GALLERY_ITEMS[nextIdx]);
+                    }}
+                    aria-label="Next print"
+                    className="w-11 h-11 flex items-center justify-center border border-white/15 text-neutral-200 hover:border-[#F26A21] hover:text-[#F26A21] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeViewer}
+                    className="px-4 h-11 bg-[#F26A21] hover:bg-[#d55512] active:scale-95 text-white text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </motion.div>
           </motion.div>

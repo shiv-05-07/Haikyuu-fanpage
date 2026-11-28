@@ -11,7 +11,7 @@ import ParallaxSection from '@/components/ParallaxSection';
 
 export default function Home() {
   return (
-    <main className="min-h-screen flex flex-col bg-[#F5F2EA] dark:bg-[#101010] text-neutral-900 dark:text-neutral-100 selection:bg-[#F26A21] selection:text-white overflow-x-hidden">
+    <main className="min-h-screen flex flex-col bg-[#F5F2EA] dark:bg-[#101010] text-neutral-900 dark:text-neutral-100 selection:bg-[#F26A21] selection:text-white overflow-x-clip">
       <Navbar />
       <Hero />
       <ParallaxSection>
