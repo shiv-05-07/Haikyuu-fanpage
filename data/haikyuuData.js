@@ -7,11 +7,11 @@ export const CHARACTERS = [
     position: 'Libero',
     team: 'Nekoma High',
     school: 'Nekoma High',
-    previewImage: '/assets/aistudio/yakuprev.png',
-    artworkImage: '/assets/aistudio/yakuart.png',
-    previewFilename: 'yakuprev.png',
-    artworkFilename: 'yakuart.png',
-    image: '/assets/aistudio/yakuprev.png',
+    previewImage: '/assets/aistudio/yakuprev.webp',
+    artworkImage: '/assets/aistudio/yakuart.webp',
+    previewFilename: 'yakuprev.webp',
+    artworkFilename: 'yakuart.webp',
+    image: '/assets/aistudio/yakuprev.webp',
     title: 'Yaku Morisuke'
   },
   {
@@ -22,11 +22,11 @@ export const CHARACTERS = [
     position: 'Libero',
     team: 'Aoba Johsai High',
     school: 'Aoba Johsai High',
-    previewImage: '/assets/aistudio/shinjiprev.png',
-    artworkImage: '/assets/aistudio/shinjiart.png',
-    previewFilename: 'shinjiprev.png',
-    artworkFilename: 'shinjiart.png',
-    image: '/assets/aistudio/shinjiprev.png',
+    previewImage: '/assets/aistudio/shinjiprev.webp',
+    artworkImage: '/assets/aistudio/shinjiart.webp',
+    previewFilename: 'shinjiprev.webp',
+    artworkFilename: 'shinjiart.webp',
+    image: '/assets/aistudio/shinjiprev.webp',
     title: 'Shinji Watari'
   },
   {
@@ -37,11 +37,11 @@ export const CHARACTERS = [
     position: 'Middle Blocker',
     team: 'Nekoma High',
     school: 'Nekoma High',
-    previewImage: '/assets/aistudio/levprev.png',
-    artworkImage: '/assets/aistudio/levaart.png',
-    previewFilename: 'levprev.png',
-    artworkFilename: 'levaart.png',
-    image: '/assets/aistudio/levprev.png',
+    previewImage: '/assets/aistudio/levprev.webp',
+    artworkImage: '/assets/aistudio/levaart.webp',
+    previewFilename: 'levprev.webp',
+    artworkFilename: 'levaart.webp',
+    image: '/assets/aistudio/levprev.webp',
     title: 'Lev Haiba'
   },
   {
@@ -56,11 +56,11 @@ export const CHARACTERS = [
     ability: 'Power Spiking through Three-Man Blocks',
     description: 'Karasuno’s official ace with the physique of a viking and the gentle soul of an artist. Once he overcomes his inner doubts, his spikes pierce through any opponent.',
     quote: 'I have my reliable teammates behind me!',
-    previewImage: '/assets/aistudio/asahiprev.png',
-    artworkImage: '/assets/aistudio/asahiart.png',
-    previewFilename: 'asahiprev.png',
-    artworkFilename: 'asahiart.png',
-    image: '/assets/aistudio/asahiprev.png',
+    previewImage: '/assets/aistudio/asahiprev.webp',
+    artworkImage: '/assets/aistudio/asahiart.webp',
+    previewFilename: 'asahiprev.webp',
+    artworkFilename: 'asahiart.webp',
+    image: '/assets/aistudio/asahiprev.webp',
     title: 'Asahi Azumane',
     stats: { power: 5, jump: 4, stamina: 3, technique: 3, speed: 3, intelligence: 3 }
   },
@@ -72,11 +72,11 @@ export const CHARACTERS = [
     position: 'Setter',
     team: 'Nekoma High',
     school: 'Nekoma High',
-    previewImage: '/assets/aistudio/kenmaprev.png',
-    artworkImage: '/assets/aistudio/kenmaart.png',
-    previewFilename: 'kenmaprev.png',
-    artworkFilename: 'kenmaart.png',
-    image: '/assets/aistudio/kenmaprev.png',
+    previewImage: '/assets/aistudio/kenmaprev.webp',
+    artworkImage: '/assets/aistudio/kenmaart.webp',
+    previewFilename: 'kenmaprev.webp',
+    artworkFilename: 'kenmaart.webp',
+    image: '/assets/aistudio/kenmaprev.webp',
     title: 'Kenma Kozume'
   },
   {
@@ -91,11 +91,11 @@ export const CHARACTERS = [
     ability: 'Cross-Shot Spikes Under Extreme Pressure',
     description: 'Loud, aggressive, and fiercely loyal. Tanaka never backs down from a mental duel and delivers clutch line shots when Karasuno needs grit the most.',
     quote: 'Keep your heads high! Volleyball is a sport where you’re always looking up!',
-    previewImage: '/assets/aistudio/tanakaprev.png',
-    artworkImage: '/assets/aistudio/tanakaart.png',
-    previewFilename: 'tanakaprev.png',
-    artworkFilename: 'tanakaart.png',
-    image: '/assets/aistudio/tanakaprev.png',
+    previewImage: '/assets/aistudio/tanakaprev.webp',
+    artworkImage: '/assets/aistudio/tanakaart.webp',
+    previewFilename: 'tanakaprev.webp',
+    artworkFilename: 'tanakaart.webp',
+    image: '/assets/aistudio/tanakaprev.webp',
     title: 'Ryunosuke Tanaka',
     stats: { power: 4, jump: 4, stamina: 4, technique: 3, speed: 4, intelligence: 3 }
   },
@@ -111,11 +111,11 @@ export const CHARACTERS = [
     ability: 'Floating Jump Serve',
     description: 'Initially lacking confidence compared to his peers, Yamaguchi trained relentlessly to master the floating serve, transforming into Karasuno’s dependable secret weapon.',
     quote: 'One point! I’ll score this point with my serve!',
-    previewImage: '/assets/aistudio/yamaprev.png',
-    artworkImage: '/assets/aistudio/yamaart.png',
-    previewFilename: 'yamaprev.png',
-    artworkFilename: 'yamaart.png',
-    image: '/assets/aistudio/yamaprev.png',
+    previewImage: '/assets/aistudio/yamaprev.webp',
+    artworkImage: '/assets/aistudio/yamaart.webp',
+    previewFilename: 'yamaprev.webp',
+    artworkFilename: 'yamaart.webp',
+    image: '/assets/aistudio/yamaprev.webp',
     title: 'Tadashi Yamaguchi',
     stats: { power: 2, jump: 3, stamina: 3, technique: 3, speed: 3, intelligence: 3 }
   },
@@ -127,11 +127,11 @@ export const CHARACTERS = [
     position: 'Setter',
     team: 'Aoba Johsai High',
     school: 'Aoba Johsai High',
-    previewImage: '/assets/aistudio/oikawaprev.png',
-    artworkImage: '/assets/aistudio/oikawaart.png',
-    previewFilename: 'oikawaprev.png',
-    artworkFilename: 'oikawaart.png',
-    image: '/assets/aistudio/oikawaprev.png',
+    previewImage: '/assets/aistudio/oikawaprev.webp',
+    artworkImage: '/assets/aistudio/oikawaart.webp',
+    previewFilename: 'oikawaprev.webp',
+    artworkFilename: 'oikawaart.webp',
+    image: '/assets/aistudio/oikawaprev.webp',
     title: 'Toru Oikawa'
   },
   {
@@ -146,11 +146,11 @@ export const CHARACTERS = [
     ability: 'Analytical Blocking & Tactical Ball Touch',
     description: 'Tall, analytical, and sardonic. Tsukishima uses cold calculation and spatial reading to shut down opposing monster spikers with surgical precision.',
     quote: 'It’s just club activities. Why get so worked up?',
-    previewImage: '/assets/aistudio/tsukiprev.png',
-    artworkImage: '/assets/aistudio/tsukiart.png',
-    previewFilename: 'tsukiprev.png',
-    artworkFilename: 'tsukiart.png',
-    image: '/assets/aistudio/tsukiprev.png',
+    previewImage: '/assets/aistudio/tsukiprev.webp',
+    artworkImage: '/assets/aistudio/tsukiart.webp',
+    previewFilename: 'tsukiprev.webp',
+    artworkFilename: 'tsukiart.webp',
+    image: '/assets/aistudio/tsukiprev.webp',
     title: 'Kei Tsukishima',
     stats: { power: 3, jump: 4, stamina: 3, technique: 4, speed: 3, intelligence: 5 }
   },
@@ -166,11 +166,11 @@ export const CHARACTERS = [
     ability: 'Freak Quick Attack & Extraterrestrial Jumping Ability',
     description: 'Inspired by the "Little Giant" he saw on television, Hinata possesses phenomenal leaping power and boundless stamina. Despite his short stature, he soars above tall blockers alongside Kageyama.',
     quote: 'Even if I’m not tall, I can jump!',
-    previewImage: '/assets/aistudio/hinatapreview.png',
-    artworkImage: '/assets/aistudio/hinataart.png',
-    previewFilename: 'hinatapreview.png',
-    artworkFilename: 'hinataart.png',
-    image: '/assets/aistudio/hinatapreview.png',
+    previewImage: '/assets/aistudio/hinatapreview.webp',
+    artworkImage: '/assets/aistudio/hinataart.webp',
+    previewFilename: 'hinatapreview.webp',
+    artworkFilename: 'hinataart.webp',
+    image: '/assets/aistudio/hinatapreview.webp',
     title: 'Shoyo Hinata',
     stats: { power: 3, jump: 5, stamina: 5, technique: 2, speed: 5, intelligence: 2 }
   },
@@ -186,11 +186,11 @@ export const CHARACTERS = [
     ability: 'Personalized Blocking Formations & Read Blocks',
     description: 'The cunning captain of Nekoma High. Known as the "conductor" of the blood-pact rivalry, Kuroo excels at psychological warfare and impenetrable defensive walls.',
     quote: 'We are the body and blood. Smooth running and circulating oxygen.',
-    previewImage: '/assets/aistudio/kuroprev.png',
-    artworkImage: '/assets/aistudio/kuroart.png',
-    previewFilename: 'kuroprev.png',
-    artworkFilename: 'kuroart.png',
-    image: '/assets/aistudio/kuroprev.png',
+    previewImage: '/assets/aistudio/kuroprev.webp',
+    artworkImage: '/assets/aistudio/kuroart.webp',
+    previewFilename: 'kuroprev.webp',
+    artworkFilename: 'kuroart.webp',
+    image: '/assets/aistudio/kuroprev.webp',
     title: 'Tetsuro Kuroo',
     stats: { power: 4, jump: 4, stamina: 4, technique: 5, speed: 4, intelligence: 5 }
   },
@@ -206,11 +206,11 @@ export const CHARACTERS = [
     ability: 'Impenetrable Reception & Unshakable Leadership',
     description: 'The rock of Karasuno. Daichi keeps the hotheads in check, stabilizes team morale with fierce defensive receives, and holds the team together through every storm.',
     quote: 'As long as I’m here, you guys are invincible!',
-    previewImage: '/assets/aistudio/daichiprev.png',
-    artworkImage: '/assets/aistudio/daichiart.png',
-    previewFilename: 'daichiprev.png',
-    artworkFilename: 'daichiart.png',
-    image: '/assets/aistudio/daichiprev.png',
+    previewImage: '/assets/aistudio/daichiprev.webp',
+    artworkImage: '/assets/aistudio/daichiart.webp',
+    previewFilename: 'daichiprev.webp',
+    artworkFilename: 'daichiart.webp',
+    image: '/assets/aistudio/daichiprev.webp',
     title: 'Daichi Sawamura',
     stats: { power: 4, jump: 3, stamina: 4, technique: 4, speed: 3, intelligence: 4 }
   },
@@ -226,11 +226,11 @@ export const CHARACTERS = [
     ability: 'Tactical Double-Setter Plays & Morale Booster',
     description: 'A gentle and perceptive vice-captain who understands every player’s psychological state. His court entries bring tactical pivots and a surge of cooperative energy.',
     quote: 'Let’s connect this one last ball!',
-    previewImage: '/assets/aistudio/sugaprev.png',
-    artworkImage: '/assets/aistudio/sugaart.png',
-    previewFilename: 'sugaprev.png',
-    artworkFilename: 'sugaart.png',
-    image: '/assets/aistudio/sugaprev.png',
+    previewImage: '/assets/aistudio/sugaprev.webp',
+    artworkImage: '/assets/aistudio/sugaart.webp',
+    previewFilename: 'sugaprev.webp',
+    artworkFilename: 'sugaart.webp',
+    image: '/assets/aistudio/sugaprev.webp',
     title: 'Koshi Sugawara',
     stats: { power: 2, jump: 3, stamina: 3, technique: 4, speed: 3, intelligence: 5 }
   },
@@ -242,11 +242,11 @@ export const CHARACTERS = [
     position: 'Wing Spiker',
     team: 'Aoba Johsai High',
     school: 'Aoba Johsai High',
-    previewImage: '/assets/aistudio/iwazumiprev.png',
-    artworkImage: '/assets/aistudio/iwazumiart.png',
-    previewFilename: 'iwazumiprev.png',
-    artworkFilename: 'iwazumiart.png',
-    image: '/assets/aistudio/iwazumiprev.png',
+    previewImage: '/assets/aistudio/iwazumiprev.webp',
+    artworkImage: '/assets/aistudio/iwazumiart.webp',
+    previewFilename: 'iwazumiprev.webp',
+    artworkFilename: 'iwazumiart.webp',
+    image: '/assets/aistudio/iwazumiprev.webp',
     title: 'Hajime Iwaizumi'
   },
   {
@@ -261,11 +261,11 @@ export const CHARACTERS = [
     ability: 'Rolling Thunder Receive & Foot Save Mastery',
     description: 'Fearless, electrifying, and fiercely protective of his team. Nishinoya treats every loose ball as a live mission, keeping the ball alive with unmatched defensive reflexes.',
     quote: 'Leave the reception to me. You guys focus entirely on scoring!',
-    previewImage: '/assets/aistudio/noyaprev.png',
-    artworkImage: '/assets/aistudio/noyaart.png',
-    previewFilename: 'noyaprev.png',
-    artworkFilename: 'noyaart.png',
-    image: '/assets/aistudio/noyaprev.png',
+    previewImage: '/assets/aistudio/noyaprev.webp',
+    artworkImage: '/assets/aistudio/noyaart.webp',
+    previewFilename: 'noyaprev.webp',
+    artworkFilename: 'noyaart.webp',
+    image: '/assets/aistudio/noyaprev.webp',
     title: 'Yu Nishinoya',
     stats: { power: 2, jump: 4, stamina: 5, technique: 4, speed: 5, intelligence: 4 }
   },
@@ -281,11 +281,11 @@ export const CHARACTERS = [
     ability: 'Absolute Precision Set & Tactical Court Vision',
     description: 'A genius setter once burdened by his autocratic nickname. Through Karasuno and Hinata, he learned to trust his spikers and became the beating heart of the team’s offense.',
     quote: 'The ball will be wherever you want it to be.',
-    previewImage: '/assets/aistudio/kageyamapreview.png',
-    artworkImage: '/assets/aistudio/kageyamaart.png',
-    previewFilename: 'kageyamapreview.png',
-    artworkFilename: 'kageyamaart.png',
-    image: '/assets/aistudio/kageyamapreview.png',
+    previewImage: '/assets/aistudio/kageyamapreview.webp',
+    artworkImage: '/assets/aistudio/kageyamaart.webp',
+    previewFilename: 'kageyamapreview.webp',
+    artworkFilename: 'kageyamaart.webp',
+    image: '/assets/aistudio/kageyamapreview.webp',
     title: 'Tobio Kageyama',
     stats: { power: 4, jump: 4, stamina: 4, technique: 5, speed: 4, intelligence: 5 }
   }
@@ -300,7 +300,7 @@ export const RIVALRIES = [
     description: 'The legendary matchup between two perennial rivals who could never meet on the national stage in official tournament play until Spring High Nationals. Rooted in their coaches’ enduring bond.',
     keyMoment: 'The epic rally at Nationals where Hinata and Kenma exchanged breathless smiles, realizing volleyball was more fun than they ever imagined.',
     colorTheme: 'from-[#F26A21] to-[#D92B2B]',
-    image: '/assets/aistudio/01_karasuno_vs_nekoma_d2ad5be3.png'
+    image: '/assets/aistudio/01_karasuno_vs_nekoma_d2ad5be3.webp'
   },
   {
     id: 'aobajohsai',
@@ -310,7 +310,7 @@ export const RIVALRIES = [
     description: 'Led by the Grand King Tooru Oikawa, Seijoh represents refined teamwork, complete spatial awareness, and devastatingly lethal jump serves that tested Karasuno’s resilience.',
     keyMoment: 'The heart-stopping Interhigh and Spring High prefecture qualifiers where Karasuno finally broke Seijoh’s defensive wall in grueling three-set thrillers.',
     colorTheme: 'from-[#1E3A8A] to-[#3B82F6]',
-    image: '/assets/aistudio/02_karasuno_vs_aoba_johsai_2bcab3ef.png'
+    image: '/assets/aistudio/02_karasuno_vs_aoba_johsai_2bcab3ef.webp'
   },
   {
     id: 'shiratorizawa',
@@ -320,7 +320,7 @@ export const RIVALRIES = [
     description: 'A clash of philosophies: Ushijima’s brute left-handed powerhouse spikes representing absolute individual might versus Karasuno’s interconnected swarm of unpredictable crows.',
     keyMoment: 'Tsukishima’s brilliant read block shutting down Ushijima in the fifth set, paving the way for Karasuno’s historic triumph to reach Nationals.',
     colorTheme: 'from-[#7C3AED] to-[#4F46E5]',
-    image: '/assets/aistudio/03_karasuno_vs_shiratorizawa_8f71ed89.png'
+    image: '/assets/aistudio/03_karasuno_vs_shiratorizawa_8f71ed89.webp'
   },
   {
     id: 'inarizaki',
@@ -330,7 +330,7 @@ export const RIVALRIES = [
     description: 'Facing the powerhouse school featuring the Atsumu and Osamu Miya twin quick attack and relentless crowd pressure during the second round of Nationals.',
     keyMoment: 'Hinata successfully executing a flying mid-air receive, turning defense into immediate offense and stunning the national giants.',
     colorTheme: 'from-[#0F172A] to-[#B45309]',
-    image: '/assets/aistudio/04_karasuno_vs_inarizaki_00038768.png'
+    image: '/assets/aistudio/04_karasuno_vs_inarizaki_00038768.webp'
   }
 ];
 
@@ -340,49 +340,49 @@ export const TIMELINE = [
     title: 'The Spark of Flight',
     date: 'Junior High School Era',
     description: 'Shoyo Hinata catches a glimpse of a tiny volleyball player soaring through the television screen—dubbed the "Little Giant"—igniting an unquenchable passion for the game.',
-    image: '/assets/aistudio/spark_of_flight_994edd94.png'
+    image: '/assets/aistudio/spark_of_flight_994edd94.webp'
   },
   {
     phase: 'Chapter 2',
     title: 'The King of the Court Clash',
     date: 'Junior High Prefectural Tournament',
     description: 'Playing with a makeshift team of friends, Hinata faces genius setter Tobio Kageyama. Despite a crushing defeat, Hinata vows to surpass Kageyama on the court.',
-    image: '/assets/aistudio/king_of_court_clash_515706c0.png'
+    image: '/assets/aistudio/king_of_court_clash_515706c0.webp'
   },
   {
     phase: 'Chapter 3',
     title: 'Landing at Karasuno High',
     date: 'Spring Term Admission',
     description: 'Hinata enrolls at Karasuno High, eager to join the volleyball club. To his absolute shock, Tobio Kageyama stands in the very same club gym.',
-    image: '/assets/aistudio/karasuno-high_0b3b5f3e.png'
+    image: '/assets/aistudio/karasuno-high_0b3b5f3e.webp'
   },
   {
     phase: 'Chapter 4',
     title: 'The Birth of the Freak Quick',
     date: 'Internal Practice Match',
     description: 'Initially at odds, Hinata and Kageyama forge an unprecedented symbiotic trust. Kageyama harnesses Hinata’s explosive jump with pinpoint blind sets, creating the legendary Freak Quick.',
-    image: '/assets/aistudio/birth_of_quick_freak_e36ed78c.png'
+    image: '/assets/aistudio/birth_of_quick_freak_e36ed78c.webp'
   },
   {
     phase: 'Chapter 5',
     title: 'The Fallen Crows Re-Soar',
     date: 'Interhigh Preliminaries',
     description: 'Veterans Daichi, Sugawara, and Asahi reunite on the court alongside fierce newcomers Nishinoya, Tanaka, and Tsukishima, breathing new life into the legendary Karasuno name.',
-    image: '/assets/aistudio/fallen_crows_resoar_1cb85940.png'
+    image: '/assets/aistudio/fallen_crows_resoar_1cb85940.webp'
   },
   {
     phase: 'Chapter 6',
     title: 'Conquering Shiratorizawa',
     date: 'Spring High Representative Finals',
     description: 'In an epic five-set war against prefectural titans Shiratorizawa, Karasuno triumphs through collective grit, securing their long-awaited ticket to Nationals.',
-    image: '/assets/aistudio/conquering_shiratorizawa_5e15285b.png'
+    image: '/assets/aistudio/conquering_shiratorizawa_5e15285b.webp'
   },
   {
     phase: 'Chapter 7',
     title: 'The National Stage & The Dumpster Battle',
     date: 'All-Japan Volleyball Tournament',
     description: 'Karasuno battles through elite national opponents, culminating in the historic Dumpster Battle against Nekoma High at Tokyo Metropolitan Gymnasium.',
-    image: '/assets/aistudio/nationalstage_dumpster_battle_26039ed7.png'
+    image: '/assets/aistudio/nationalstage_dumpster_battle_26039ed7.webp'
   }
 ];
 
@@ -395,7 +395,7 @@ export const GALLERY_ITEMS = [
     title: 'THE MOMENT WE BECAME ONE',
     description:
       'Every rally, every struggle, every victory — this is what it means to stand together.',
-    image: '/assets/aistudio/team_celebration_4b6a150d.png',
+    image: '/assets/aistudio/team_celebration_4b6a150d.webp',
     width: 1111,
     height: 1416,
   },
@@ -407,7 +407,7 @@ export const GALLERY_ITEMS = [
     title: 'BORN TO REACH HIGHER',
     description:
       'With the spirit of a crow and the heart of a fighter, Hinata refuses to let the sky be his limit.',
-    image: '/assets/aistudio/fly_high_7893a917.png',
+    image: '/assets/aistudio/fly_high_7893a917.webp',
     width: 1111,
     height: 1415,
   },
@@ -419,7 +419,7 @@ export const GALLERY_ITEMS = [
     title: 'THE GUARDIAN ANGEL',
     description:
       'Behind every fearless attack stands a guardian who refuses to let the ball touch the ground.',
-    image: '/assets/aistudio/guardian_angel_65dfbbfa.png',
+    image: '/assets/aistudio/guardian_angel_65dfbbfa.webp',
     width: 1111,
     height: 1415,
   },
@@ -431,7 +431,7 @@ export const GALLERY_ITEMS = [
     title: 'ONE STEP AHEAD',
     description:
       'He reads the attack before it unfolds. One decision, one perfectly timed block.',
-    image: '/assets/aistudio/read_block_d0a4b55a.png',
+    image: '/assets/aistudio/read_block_d0a4b55a.webp',
     width: 1111,
     height: 1416,
   },
@@ -443,7 +443,7 @@ export const GALLERY_ITEMS = [
     title: 'MORE THAN A TEAM',
     description:
       'Beyond the court, beyond the victories — a bond built through every moment shared.',
-    image: '/assets/aistudio/team_friendship_e4ab1bb8.png',
+    image: '/assets/aistudio/team_friendship_e4ab1bb8.webp',
     width: 1111,
     height: 1416,
   },
@@ -455,7 +455,7 @@ export const GALLERY_ITEMS = [
     title: 'THE REASON HE JUMPS',
     description:
       'Through every fall and every comeback, the joy of playing keeps him reaching for the impossible.',
-    image: '/assets/aistudio/hinatas_smile_1561f6b6.png',
+    image: '/assets/aistudio/hinatas_smile_1561f6b6.webp',
     width: 1111,
     height: 1415,
   },

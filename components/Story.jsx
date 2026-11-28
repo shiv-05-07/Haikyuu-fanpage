@@ -101,7 +101,7 @@ export default function Story() {
             <ParallaxElement offset={12}>
               <div className="rounded-lg overflow-hidden border border-neutral-900 dark:border-neutral-700 hover:border-[#F26A21] transition-colors duration-300 shadow-lg bg-neutral-900">
                 <img
-                  src="/assets/aistudio/little_giant.png"
+                  src="/assets/aistudio/little_giant.webp"
                   alt="Young Shoyo Hinata watching the Little Giant on television"
                   className="w-full h-[320px] sm:h-[400px] lg:h-[430px] object-cover object-[50%_22%] hover:scale-105 transition-transform duration-500"
                   referrerPolicy="no-referrer"
@@ -121,7 +121,7 @@ export default function Story() {
             <ParallaxElement offset={12}>
               <div className="rounded-lg overflow-hidden border border-neutral-900 dark:border-neutral-700 hover:border-[#F26A21] transition-colors duration-300 shadow-lg bg-neutral-900">
                 <img
-                  src="/assets/aistudio/the_partnership.png"
+                  src="/assets/aistudio/the_partnership.webp"
                   alt="Shoyo Hinata and Tobio Kageyama facing each other at the net"
                   className="w-full h-[320px] sm:h-[400px] lg:h-[430px] object-cover object-[50%_38%] hover:scale-105 transition-transform duration-500"
                   referrerPolicy="no-referrer"
@@ -208,7 +208,7 @@ export default function Story() {
             <div className="relative w-full aspect-[16/9] max-h-[680px] rounded-xl overflow-hidden border-2 border-neutral-900 dark:border-neutral-700 hover:border-[#F26A21] dark:hover:border-[#F26A21] transition-colors duration-300 shadow-2xl bg-neutral-950 flex items-center justify-center group">
               {/* Blurred, enlarged background layer to fill any surrounding space smoothly */}
               <img
-                src="/assets/aistudio/team.png"
+                src="/assets/aistudio/team.webp"
                 alt=""
                 aria-hidden="true"
                 className="absolute inset-0 w-full h-full object-cover object-center scale-110 blur-xl brightness-[0.42] saturate-125 pointer-events-none select-none"
@@ -217,7 +217,7 @@ export default function Story() {
               <div className="absolute inset-0 bg-black/15 pointer-events-none" />
               {/* Complete, uncropped landscape team photograph in the foreground */}
               <img
-                src="/assets/aistudio/team.png"
+                src="/assets/aistudio/team.webp"
                 alt="Karasuno High Volleyball Club assembled beneath the Fly banner"
                 className="relative z-10 w-full h-full object-contain object-center group-hover:scale-[1.02] transition-transform duration-700 drop-shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
                 referrerPolicy="no-referrer"

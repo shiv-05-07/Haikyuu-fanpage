@@ -139,7 +139,7 @@ export default function Hero() {
           <ParallaxElement offset={16}>
             <div className="group relative w-full h-[360px] sm:h-[500px] rounded-2xl overflow-hidden border border-neutral-300 dark:border-neutral-700 hover:border-[#F26A21] transition-colors duration-300 shadow-2xl bg-neutral-900">
               <img
-                src="/assets/aistudio/hinataspike.png"
+                src="/assets/aistudio/hinataspike.webp"
                 alt="Shoyo Hinata mid-air delivering a fierce volleyball spike"
                 className="absolute inset-0 w-full h-full object-cover object-[54%_22%] transition-transform duration-700 group-hover:scale-105"
                 fetchPriority="high"
