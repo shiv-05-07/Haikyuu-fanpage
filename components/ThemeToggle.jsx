@@ -5,28 +5,36 @@ import { Sun, Moon } from 'lucide-react';
 
 function subscribeTheme(callback) {
   if (typeof window === 'undefined') return () => {};
-  const mql = window.matchMedia('(prefers-color-scheme: dark)');
   window.addEventListener('haikyuu-theme-change', callback);
   window.addEventListener('storage', callback);
-  mql.addEventListener('change', callback);
   return () => {
     window.removeEventListener('haikyuu-theme-change', callback);
     window.removeEventListener('storage', callback);
-    mql.removeEventListener('change', callback);
   };
 }
 
 function getThemeSnapshot() {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined') return true;
   const stored = localStorage.getItem('haikyuu_theme');
-  if (stored === 'dark' || stored === 'light') {
+  if (stored === 'light' || stored === 'dark') {
     return stored === 'dark';
   }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  return true; // Default: Warm Obsidian (dark mode)
 }
 
 function getThemeServerSnapshot() {
-  return false;
+  return true;
+}
+
+function applyTheme(isDark) {
+  const root = document.documentElement;
+  if (isDark) {
+    root.classList.add('dark');
+    root.setAttribute('data-theme', 'dark');
+  } else {
+    root.classList.remove('dark');
+    root.setAttribute('data-theme', 'light');
+  }
 }
 
 export default function ThemeToggle() {
@@ -37,21 +45,15 @@ export default function ThemeToggle() {
   );
 
   useEffect(() => {
-    if (isDark) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    applyTheme(isDark);
   }, [isDark]);
 
   const toggleTheme = () => {
     const nextDark = !isDark;
-    localStorage.setItem('haikyuu_theme', nextDark ? 'dark' : 'light');
-    if (nextDark) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    try {
+      localStorage.setItem('haikyuu_theme', nextDark ? 'dark' : 'light');
+    } catch {}
+    applyTheme(nextDark);
     window.dispatchEvent(new Event('haikyuu-theme-change'));
   };
 
@@ -59,13 +61,14 @@ export default function ThemeToggle() {
     <button
       type="button"
       onClick={toggleTheme}
-      aria-label="Toggle theme"
-      className="p-2.5 rounded-full glass-control text-neutral-800 dark:text-neutral-200 hover:border-[#F26A21] dark:hover:border-[#F26A21] active:scale-95 transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21]"
+      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      className="w-9 h-9 sm:w-10 sm:h-10 rounded-full theme-control inline-flex items-center justify-center active:scale-95 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
     >
       {isDark ? (
-        <Sun className="w-4 h-4 text-[#F26A21]" />
+        <Sun className="w-4 h-4 text-[var(--accent-primary)]" />
       ) : (
-        <Moon className="w-4 h-4 text-[#F26A21]" />
+        <Moon className="w-4 h-4 text-[var(--accent-primary)]" />
       )}
     </button>
   );

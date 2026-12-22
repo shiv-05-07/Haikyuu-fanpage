@@ -414,17 +414,16 @@ function subscribeTheme(callback) {
 }
 
 function getThemeSnapshot() {
-  if (typeof window === 'undefined') return false;
-  if (document.documentElement.classList.contains('dark')) return true;
+  if (typeof window === 'undefined') return true;
   const stored = localStorage.getItem('haikyuu_theme');
   if (stored === 'dark' || stored === 'light') {
     return stored === 'dark';
   }
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  return true;
 }
 
 function getThemeServerSnapshot() {
-  return false;
+  return true;
 }
 
 function subscribeMobile(callback) {
@@ -1610,21 +1609,17 @@ export default function CharacterArchive() {
     <section
       id="characters"
       aria-label="Character Archive"
-      className="py-20 sm:py-28 px-4 sm:px-6 bg-[#F5F2EA] dark:bg-[#101010] relative transition-colors border-b border-neutral-300 dark:border-neutral-800 overflow-x-clip"
+      className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 paper-canvas relative theme-border-b overflow-x-clip"
     >
-      {/* Subtle Manga Halftone Paper Texture */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-halftone opacity-10 pointer-events-none"
-      />
-
       <div className="max-w-7xl mx-auto relative z-10">
-        {/* Section Header — Preserves established editorial hierarchy & scroll animations */}
-        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
+        {/* Section Header */}
+        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-12">
           <ScrollReveal
             variant="eyebrow"
-            className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#F26A21] mb-4"
+            className="flex items-center justify-center gap-2 text-xs font-medium text-[var(--text-muted)] mb-4"
           >
+            <span className="font-mono text-[var(--accent-primary)]">02</span>
+            <span aria-hidden="true">·</span>
             <span>Roster</span>
             <span aria-hidden="true">·</span>
             <span>Karasuno &amp; Rivals</span>
@@ -1632,18 +1627,18 @@ export default function CharacterArchive() {
 
           <HeadingReveal
             as="h2"
-            primaryText="MEET THE"
-            accentText="CROWS"
-            className="font-display text-5xl sm:text-7xl tracking-tight text-neutral-900 dark:text-neutral-50 mb-5"
+            primaryText="Meet the"
+            accentText="crows"
+            className="font-display text-[clamp(2.4rem,5.5vw,4.5rem)] leading-[0.98] text-[var(--text-primary)] mb-5"
           />
 
           <LeadTextReveal
-            text="Rotate the spherical archive to explore sixteen iconic players across Karasuno, Nekoma, and Aoba Johsai. Settle on any portrait to reveal their full-stage character artwork."
-            className="text-neutral-700 dark:text-neutral-300 text-base sm:text-lg font-normal"
+            text="Rotate the interactive sphere to explore sixteen players across Karasuno, Nekoma, and Aoba Johsai. Settle on any portrait to unfold their full-stage artwork."
+            className="text-[var(--text-secondary)] text-base sm:text-lg leading-[1.65] max-w-[58ch] mx-auto"
           />
         </div>
 
-        {/* Interactive Stage Container — Fixed responsive height prevents any layout shift */}
+        {/* Interactive Stage Container */}
         <div
           ref={stageContainerRef}
           data-presentation-state={presentationState}
@@ -1652,13 +1647,8 @@ export default function CharacterArchive() {
           data-active-buffer={activeSlot}
           data-moving={isMoving ? 'true' : 'false'}
           data-transition-progress="0.000"
-          className="relative w-full h-[540px] sm:h-[640px] lg:h-[740px] max-h-[calc(100dvh-var(--nav-height,80px)-32px)] min-h-[460px] rounded-xl overflow-hidden bg-[#EFECE2] dark:bg-[#141414] border border-neutral-300/90 dark:border-neutral-800 shadow-[0_20px_50px_-20px_rgba(18,16,12,0.14)] dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.75)] select-none"
+          className="relative w-full h-[480px] sm:h-[600px] lg:h-[680px] max-h-[calc(100dvh-var(--nav-height,68px)-64px)] min-h-[420px] rounded-2xl overflow-hidden bg-[var(--bg-card)] theme-border shadow-[var(--shadow-card)] select-none"
         >
-          {/* Subtle internal halftone texture matching the site's manga paper identity */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-halftone opacity-[0.06] dark:opacity-[0.05] pointer-events-none"
-          />
 
           {/* STATE A — EXPLORATION SPHERE (Mounted permanently to preserve WebGL2 context, orientation & inertia) */}
           {!webglUnavailable ? (
@@ -1703,7 +1693,7 @@ export default function CharacterArchive() {
                 intro={true}
                 showInfo={false}
                 theme={isDark ? 'dark' : 'light'}
-                accentColor="#F26A21"
+                accentColor={isDark ? '#FF6E40' : '#D94E1F'}
                 backgroundColor="transparent"
                 onActiveChange={handleActiveChange}
                 onItemClick={handleItemClick}
@@ -1732,10 +1722,10 @@ export default function CharacterArchive() {
                       beginCharacterArtworkReveal(char, idx);
                     }}
                     aria-label={`Focus ${char.name} artwork`}
-                    className={`group relative aspect-square rounded-lg overflow-hidden border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] bg-neutral-200 dark:bg-neutral-900 cursor-pointer ${
+                    className={`group relative aspect-square rounded-lg overflow-hidden border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] bg-[var(--bg-canvas-alt)] cursor-pointer ${
                       activeCharacter?.id === char.id
-                        ? 'border-[#F26A21] ring-2 ring-[#F26A21]/40'
-                        : 'border-neutral-300 dark:border-neutral-700 hover:border-[#F26A21] dark:hover:border-[#F26A21]'
+                        ? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-soft)]'
+                        : 'border-[var(--border-subtle)] hover:border-[var(--accent-primary)]'
                     }`}
                   >
                     <img
@@ -1785,10 +1775,9 @@ export default function CharacterArchive() {
               ref={backdropRef}
               aria-hidden="true"
               style={{ willChange: 'opacity' }}
-              className="absolute inset-0 opacity-0 bg-[#EFECE2] dark:bg-[#141414] pointer-events-none"
+              className="absolute inset-0 opacity-0 bg-[var(--bg-card)] pointer-events-none"
             >
-              <div className="absolute inset-0 bg-halftone opacity-[0.06] dark:opacity-[0.05]" />
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_55%,rgba(20,18,14,0.06)_100%)] dark:bg-[radial-gradient(circle_at_center,transparent_50%,rgba(0,0,0,0.45)_100%)]" />
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_55%,rgba(18,16,12,0.06)_100%)] dark:bg-[radial-gradient(circle_at_center,transparent_50%,rgba(0,0,0,0.45)_100%)]" />
             </div>
 
             {/* Morphing Window Frame:
@@ -1865,11 +1854,16 @@ export default function CharacterArchive() {
                 style={{
                   willChange: 'top, bottom, left, right, opacity',
                 }}
-                className="absolute opacity-0 pointer-events-none border border-[#F26A21]/60 dark:border-[#F26A21]/70 shadow-[inset_0_0_24px_rgba(242,106,33,0.14)]"
+                className="absolute opacity-0 pointer-events-none border border-[var(--accent-primary)]/70 shadow-[inset_0_0_24px_rgba(255,110,64,0.14)]"
               />
             </div>
           </div>
         </div>
+
+        {/* Quiet Interactive Guide */}
+        <p className="mt-4 text-center text-xs text-[var(--text-muted)] font-mono">
+          Drag to rotate · Pause on a player to reveal poster · Drag again or press Esc to return
+        </p>
       </div>
     </section>
   );

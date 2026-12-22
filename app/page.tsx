@@ -7,31 +7,22 @@ import Timeline from '@/components/Timeline';
 import Gallery from '@/components/Gallery';
 import FanQuiz from '@/components/FanQuiz';
 import Footer from '@/components/Footer';
-import ParallaxSection from '@/components/ParallaxSection';
+import AssetPreloader from '@/components/AssetPreloader';
+import { EditorialMarquee } from '@/components/MotionSystem';
 
 export default function Home() {
   return (
-    <main className="min-h-screen flex flex-col bg-[#F5F2EA] dark:bg-[#101010] text-neutral-900 dark:text-neutral-100 selection:bg-[#F26A21] selection:text-white overflow-x-clip">
+    <main className="min-h-screen flex flex-col paper-canvas text-[var(--text-primary)] selection:bg-[var(--accent-primary)] selection:text-[var(--accent-on-primary)] overflow-x-clip">
+      <AssetPreloader />
       <Navbar />
       <Hero />
-      <ParallaxSection>
-        <Story />
-      </ParallaxSection>
-      <ParallaxSection>
-        <CharacterArchive />
-      </ParallaxSection>
-      <ParallaxSection>
-        <Rivalries />
-      </ParallaxSection>
-      <ParallaxSection>
-        <Timeline />
-      </ParallaxSection>
-      <ParallaxSection>
-        <Gallery />
-      </ParallaxSection>
-      <ParallaxSection>
-        <FanQuiz />
-      </ParallaxSection>
+      <EditorialMarquee />
+      <Story />
+      <CharacterArchive />
+      <Rivalries />
+      <Timeline />
+      <Gallery />
+      <FanQuiz />
       <Footer />
     </main>
   );

@@ -2,12 +2,14 @@
 
 import { useState } from 'react';
 import { QUIZ_QUESTIONS } from '@/data/haikyuuData';
-import { Trophy, CheckCircle, XCircle, RotateCcw } from 'lucide-react';
+import { Trophy, CheckCircle2, XCircle, RotateCcw, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ScrollReveal,
   HeadingReveal,
   LeadTextReveal,
+  MOTION_TOKENS,
+  usePrefersReducedMotion,
 } from './MotionSystem';
 
 export default function FanQuiz() {
@@ -16,8 +18,10 @@ export default function FanQuiz() {
   const [score, setScore] = useState(0);
   const [showExplanation, setShowExplanation] = useState(false);
   const [isFinished, setIsFinished] = useState(false);
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   const question = QUIZ_QUESTIONS[currentIndex];
+  const progress = (currentIndex + 1) / QUIZ_QUESTIONS.length;
 
   const handleSelect = (idx) => {
     if (selectedOption !== null) return;
@@ -49,95 +53,94 @@ export default function FanQuiz() {
   return (
     <section
       id="quiz"
-      className="py-28 px-6 bg-[#F5F2EA] dark:bg-[#101010] relative transition-colors"
+      className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 paper-canvas relative theme-border-b"
     >
-      <div className="absolute inset-0 bg-halftone opacity-10 pointer-events-none" />
-
-      <div className="max-w-4xl mx-auto relative z-10">
+      <div className="max-w-3xl mx-auto relative z-10">
         {/* Section Header */}
-        <div className="text-center max-w-2xl mx-auto mb-16">
+        <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-14">
           <ScrollReveal
             variant="eyebrow"
-            className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#F26A21] mb-4"
+            className="flex items-center justify-center gap-2 text-xs font-medium text-[var(--text-muted)] mb-4"
           >
-            <span>Knowledge</span>
+            <span className="font-mono text-[var(--accent-primary)]">06</span>
             <span aria-hidden="true">·</span>
             <span>Interactive Trivia</span>
           </ScrollReveal>
 
           <HeadingReveal
             as="h2"
-            primaryText="HOW WELL DO YOU KNOW"
-            accentText="HAIKYUU!!"
-            className="font-display text-5xl sm:text-7xl tracking-tight text-neutral-900 dark:text-neutral-50 mb-4"
+            primaryText="How well do you know"
+            accentText="Haikyuu!!"
+            className="font-display text-[clamp(2.25rem,5vw,3.9rem)] leading-[1.02] text-[var(--text-primary)] mb-4"
           />
 
           <LeadTextReveal
-            text="Test your knowledge across 10 challenging questions covering characters, matches, schools, and iconic moments."
-            className="text-neutral-700 dark:text-neutral-300 text-base sm:text-lg font-normal"
+            text="Ten questions across iconic matches, players, schools, and decisive rallies."
+            className="text-[var(--text-secondary)] text-base sm:text-lg leading-[1.65]"
           />
         </div>
 
-        {/* Quiz Container — Animates via opacity/transform without unmounting or resetting quiz state */}
+        {/* Quiz Card */}
         <ScrollReveal
           variant="scale-up"
-          delay={0.08}
-          className="rounded-lg bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 shadow-xl p-8 sm:p-12 relative overflow-hidden"
+          delay={0.05}
+          className="rounded-2xl surface-card shadow-[var(--shadow-card)] p-6 sm:p-10 relative overflow-hidden"
         >
           <AnimatePresence mode="wait">
             {!isFinished ? (
               <motion.div
                 key={`question-${currentIndex}`}
-                initial={{ opacity: 0, x: 16 }}
+                initial={prefersReducedMotion ? false : { opacity: 0, x: 12 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -16 }}
-                transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                exit={{ opacity: 0, x: -12 }}
+                transition={{ duration: 0.24, ease: MOTION_TOKENS.ease.editorial }}
               >
-                {/* Progress Bar */}
-                <div className="flex items-center justify-between mb-6 text-xs font-bold uppercase tracking-wider text-neutral-500">
+                {/* Progress Header */}
+                <div className="flex items-center justify-between mb-3 text-xs font-mono tabular-nums text-[var(--text-muted)]">
                   <span>
-                    Question {currentIndex + 1} of {QUIZ_QUESTIONS.length}
+                    Question {String(currentIndex + 1).padStart(2, '0')} /{' '}
+                    {String(QUIZ_QUESTIONS.length).padStart(2, '0')}
                   </span>
-                  <span className="text-[#F26A21] tabular-nums">
-                    Score: {score}
+                  <span className="text-[var(--accent-primary)] font-semibold">
+                    Score {score}
                   </span>
                 </div>
-                <div className="w-full bg-neutral-200 dark:bg-neutral-800 h-1.5 rounded-full mb-8 overflow-hidden">
+
+                {/* GPU-Only Progress Track */}
+                <div className="w-full bg-[var(--border-subtle)] h-1 rounded-full mb-8 overflow-hidden">
                   <motion.div
                     initial={false}
-                    animate={{
-                      width: `${((currentIndex + 1) / QUIZ_QUESTIONS.length) * 100}%`,
-                    }}
-                    transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                    className="bg-[#F26A21] h-full"
+                    animate={{ scaleX: progress }}
+                    transition={{ duration: 0.35, ease: MOTION_TOKENS.ease.editorial }}
+                    style={{ transformOrigin: 'left' }}
+                    className="bg-[var(--accent-primary)] h-full w-full"
                   />
                 </div>
 
-                {/* Question Text */}
-                <h3 className="font-display text-3xl sm:text-4xl text-neutral-900 dark:text-neutral-50 mb-8 leading-snug">
+                {/* Question */}
+                <h3 className="font-display text-xl sm:text-2xl lg:text-[1.75rem] leading-[1.28] text-[var(--text-primary)] mb-7 text-balance">
                   {question.question}
                 </h3>
 
                 {/* Options */}
-                <div className="grid grid-cols-1 gap-4 mb-8">
+                <div className="grid grid-cols-1 gap-3 mb-6">
                   {question.options.map((option, idx) => {
                     const isCorrect = idx === question.correct;
                     const isSelected = idx === selectedOption;
-                    const isWrongSelection =
-                      selectedOption !== null && isSelected && !isCorrect;
+                    const isWrong = selectedOption !== null && isSelected && !isCorrect;
 
-                    let btnStyle =
-                      'bg-neutral-50 dark:bg-neutral-800/60 text-neutral-800 dark:text-neutral-200 border-neutral-300 dark:border-neutral-700 hover:border-[#F26A21] hover:bg-[#F26A21]/5';
+                    let stateClass =
+                      'bg-[var(--bg-canvas-alt)]/60 text-[var(--text-primary)] border-[var(--border-subtle)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-soft)]';
                     if (selectedOption !== null) {
                       if (isCorrect) {
-                        btnStyle =
-                          'bg-emerald-500/15 border-emerald-500 text-emerald-900 dark:text-emerald-200 font-bold';
+                        stateClass =
+                          'bg-[var(--accent-success-soft)] border-[var(--accent-success)] text-[var(--text-primary)] font-semibold';
                       } else if (isSelected) {
-                        btnStyle =
-                          'bg-red-500/15 border-red-500 text-red-900 dark:text-red-200';
+                        stateClass =
+                          'bg-[var(--accent-error-soft)] border-[var(--accent-error)] text-[var(--text-primary)]';
                       } else {
-                        btnStyle =
-                          'bg-neutral-50/60 dark:bg-neutral-800/30 text-neutral-400 dark:text-neutral-500 border-neutral-200 dark:border-neutral-800';
+                        stateClass =
+                          'bg-transparent text-[var(--text-muted)] border-[var(--border-subtle)] opacity-65';
                       }
                     }
 
@@ -148,21 +151,29 @@ export default function FanQuiz() {
                         onClick={() => handleSelect(idx)}
                         disabled={selectedOption !== null}
                         animate={
-                          isWrongSelection
-                            ? { x: [0, -6, 6, -4, 4, 0] }
+                          prefersReducedMotion
+                            ? {}
+                            : isWrong
+                            ? { x: [0, -5, 5, -3, 3, 0] }
                             : selectedOption !== null && isCorrect
-                            ? { scale: [1, 1.015, 1] }
+                            ? { scale: [1, 1.012, 1] }
                             : { x: 0, scale: 1 }
                         }
-                        transition={{ duration: 0.32 }}
-                        className={`w-full text-left p-4 sm:p-5 rounded border transition-all duration-200 text-base sm:text-lg flex items-center justify-between cursor-pointer disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F26A21] ${btnStyle}`}
+                        transition={{ duration: 0.28 }}
+                        className={`w-full min-h-[52px] text-left px-4 sm:px-5 py-3.5 rounded-xl border transition-colors duration-150 text-[15px] sm:text-base flex items-center justify-between gap-3 cursor-pointer disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${stateClass}`}
                       >
                         <span>{option}</span>
                         {selectedOption !== null && isCorrect && (
-                          <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+                          <span className="inline-flex items-center gap-1 text-xs font-mono text-[var(--accent-success)] shrink-0">
+                            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                            <span>Correct</span>
+                          </span>
                         )}
-                        {isWrongSelection && (
-                          <XCircle className="w-5 h-5 text-red-600 shrink-0" />
+                        {isWrong && (
+                          <span className="inline-flex items-center gap-1 text-xs font-mono text-[var(--accent-error)] shrink-0">
+                            <XCircle className="w-4 h-4" aria-hidden="true" />
+                            <span>Incorrect</span>
+                          </span>
                         )}
                       </motion.button>
                     );
@@ -173,69 +184,71 @@ export default function FanQuiz() {
                 <AnimatePresence>
                   {showExplanation && (
                     <motion.div
-                      initial={{ opacity: 0, y: 10 }}
+                      initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 6 }}
-                      transition={{ duration: 0.25 }}
-                      className="p-6 rounded-lg glass-control border-[#F26A21]/40 mb-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                      exit={{ opacity: 0, y: 4 }}
+                      transition={{ duration: 0.22 }}
+                      className="pt-5 theme-border-t flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
                     >
-                      <p className="text-sm text-neutral-800 dark:text-neutral-200 font-medium">
+                      <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[52ch]">
                         {question.explanation}
                       </p>
                       <button
                         type="button"
                         onClick={handleNext}
-                        className="px-6 py-2.5 bg-[#F26A21] hover:bg-[#d55512] active:scale-95 text-white text-xs font-bold uppercase tracking-wider rounded transition-all whitespace-nowrap shadow-sm cursor-pointer"
+                        className="group inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-on-primary)] text-xs font-semibold active:scale-[0.97] transition-all whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                       >
-                        {currentIndex + 1 < QUIZ_QUESTIONS.length
-                          ? 'Next Question'
-                          : 'View Results'}
+                        <span>
+                          {currentIndex + 1 < QUIZ_QUESTIONS.length
+                            ? 'Next Question'
+                            : 'View Results'}
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                       </button>
                     </motion.div>
                   )}
                 </AnimatePresence>
               </motion.div>
             ) : (
-              /* Results Screen */
               <motion.div
                 key="quiz-results"
-                initial={{ opacity: 0, scale: 0.96 }}
+                initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.97 }}
                 animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                className="text-center py-8"
+                exit={{ opacity: 0, scale: 0.97 }}
+                transition={{ duration: 0.3, ease: MOTION_TOKENS.ease.editorial }}
+                className="text-center py-6 sm:py-8"
               >
-                <div className="w-16 h-16 bg-[#F26A21]/20 rounded-full flex items-center justify-center mx-auto mb-6">
-                  <Trophy className="w-8 h-8 text-[#F26A21]" />
+                <div className="w-14 h-14 rounded-full bg-[var(--accent-soft)] flex items-center justify-center mx-auto mb-5">
+                  <Trophy className="w-7 h-7 text-[var(--accent-primary)]" aria-hidden="true" />
                 </div>
-                <h3 className="font-display text-4xl sm:text-5xl text-neutral-900 dark:text-neutral-50 mb-2">
-                  CHALLENGE COMPLETED
+
+                <h3 className="font-display text-3xl sm:text-4xl text-[var(--text-primary)] mb-2">
+                  Challenge Complete
                 </h3>
-                <p className="text-neutral-600 dark:text-neutral-400 text-lg mb-6 font-normal">
+
+                <p className="text-[var(--text-secondary)] text-base sm:text-lg mb-6">
                   You scored{' '}
-                  <span className="font-display text-3xl text-[#F26A21] tabular-nums">
+                  <span className="font-mono font-semibold text-2xl text-[var(--accent-primary)] tabular-nums">
                     {score}
                   </span>{' '}
                   out of {QUIZ_QUESTIONS.length}
                 </p>
 
-                <div className="p-6 rounded-lg glass-control max-w-lg mx-auto mb-8">
-                  <p className="text-sm sm:text-base font-semibold text-neutral-800 dark:text-neutral-200">
-                    {score === 10
-                      ? 'Absolute Grand Champion! You know Haikyuu!! inside and out. The court is yours!'
-                      : score >= 7
-                      ? 'Amazing dedication! You truly bleed Karasuno orange.'
-                      : 'A great start! Re-read the manga or watch the anime matches to sharpen your skills and soar higher!'}
-                  </p>
-                </div>
+                <p className="text-sm sm:text-[15px] text-[var(--text-secondary)] leading-relaxed max-w-md mx-auto mb-8">
+                  {score === 10
+                    ? 'A flawless set! You know Karasuno and its rivals inside and out.'
+                    : score >= 7
+                    ? 'Sharp court vision — you truly know the spirit of the crows.'
+                    : 'Great warm-up! Revisit the archive and rivalries, then take another shot at the summit.'}
+                </p>
 
                 <button
                   type="button"
                   onClick={handleRestart}
-                  className="px-8 py-3 bg-[#F26A21] hover:bg-[#d55512] active:scale-95 text-white text-xs font-bold uppercase tracking-wider rounded shadow transition-all inline-flex items-center gap-2 cursor-pointer"
+                  className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-on-primary)] text-sm font-semibold active:scale-[0.97] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                 >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Restart Challenge</span>
+                  <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                  <span>Restart Quiz</span>
                 </button>
               </motion.div>
             )}

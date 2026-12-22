@@ -1,31 +1,32 @@
 'use client';
 
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
-import { motion, useScroll, useTransform } from 'motion/react';
+import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 
 /**
- * Centralized Motion Design Tokens
+ * Unified Editorial Motion Tokens
+ * Every curve and duration is tuned for snappy, effortless settling
+ * using GPU-composited properties (transform & opacity) only.
  */
 export const MOTION_TOKENS = {
   ease: {
+    editorial: [0.22, 1, 0.36, 1],
     cinematic: [0.16, 1, 0.3, 1],
-    smooth: [0.22, 1, 0.36, 1],
-    snappy: [0.25, 1, 0.5, 1],
+    snappy: [0.2, 0, 0, 1],
   },
   duration: {
-    fast: 0.25,
-    base: 0.55,
-    slow: 0.78,
-    heading: 0.72,
+    fast: 0.2,
+    base: 0.5,
+    slow: 0.68,
+    heading: 0.62,
   },
   stagger: {
-    tight: 0.05,
-    card: 0.07,
-    block: 0.1,
+    tight: 0.04,
+    card: 0.06,
+    block: 0.09,
   },
   observer: {
-    entryThreshold: 0.15,
-    exitThreshold: 0,
+    entryThreshold: 0.08,
   },
 };
 
@@ -45,9 +46,6 @@ function getReducedMotionServerSnapshot() {
   return false;
 }
 
-/**
- * Hook to detect prefers-reduced-motion safely with SSR & hydration support.
- */
 export function usePrefersReducedMotion() {
   return useSyncExternalStore(
     subscribeReducedMotion,
@@ -57,27 +55,20 @@ export function usePrefersReducedMotion() {
 }
 
 /**
- * Global Repeatable Scroll-Animation Hook with Asymmetric Intersection Rules:
- * - Enters (`isVisible = true`) when >= entryThreshold (~15%) of the element is visible
- *   (or adapted if the element is taller than 85% of the viewport).
- * - Resets (`isVisible = false`) ONLY when the element leaves the viewport completely
- *   (intersectionRatio === 0 / not intersecting at all).
- * - Never flickers at the boundary because partial visibility (< 15% while still intersecting)
- *   maintains the current state rather than resetting.
- * - Includes failure-safety fallback if IntersectionObserver is unavailable.
+ * Repeatable intersection observer tuned for smooth 60fps mobile & laptop scrolling.
+ * - Defaults to visible so SSR & first paint never leave blank holes.
+ * - Resets only once completely off-screen (no flickering near viewport edges).
  */
 export function useRepeatableInView({
   entryThreshold = MOTION_TOKENS.observer.entryThreshold,
   disabled = false,
 } = {}) {
   const elementRef = useRef(null);
-  // Default to true on initial render so content is never permanently hidden if JS fails
   const [isVisible, setIsVisible] = useState(true);
   const isVisibleRef = useRef(true);
 
   useEffect(() => {
     const node = elementRef.current;
-
     if (disabled || !node) {
       isVisibleRef.current = true;
       return;
@@ -93,21 +84,19 @@ export function useRepeatableInView({
         const entry = entries[0];
         if (!entry) return;
 
-        const currentVh = window.innerHeight || document.documentElement.clientHeight;
-        const targetHeight = entry.boundingClientRect.height || 1;
+        const vh = window.innerHeight || document.documentElement.clientHeight;
+        const h = entry.boundingClientRect.height || 1;
         const effectiveEntry =
-          targetHeight > currentVh * 0.8
-            ? Math.min(entryThreshold, (currentVh * 0.15) / targetHeight)
+          h > vh * 0.75
+            ? Math.min(entryThreshold, (vh * 0.1) / h)
             : entryThreshold;
 
         if (!entry.isIntersecting || entry.intersectionRatio <= 0) {
-          // Reset ONLY when 100% outside the viewport
           if (isVisibleRef.current) {
             isVisibleRef.current = false;
             setIsVisible(false);
           }
         } else if (entry.intersectionRatio >= effectiveEntry) {
-          // Trigger entrance when >= 15% visible
           if (!isVisibleRef.current) {
             isVisibleRef.current = true;
             setIsVisible(true);
@@ -115,24 +104,44 @@ export function useRepeatableInView({
         }
       },
       {
-        threshold: [0, 0.05, 0.1, 0.15, 0.25, 0.5],
-        rootMargin: '0px',
+        threshold: [0, 0.04, 0.08, 0.15, 0.3],
+        rootMargin: '80px 0px 80px 0px',
       }
     );
 
     observer.observe(node);
-
-    return () => {
-      observer.disconnect();
-    };
+    return () => observer.disconnect();
   }, [entryThreshold, disabled]);
 
   return { ref: elementRef, isVisible: disabled ? true : isVisible };
 }
 
 /**
- * ScrollReveal — Reusable repeatable scroll-triggered animation wrapper.
- * Supports variants: 'fade-up', 'fade-left', 'fade-right', 'scale-up', 'clip-reveal', 'eyebrow'
+ * ScrollProgressBar — Ultra-thin GPU-composited reading rail fixed beneath the navbar.
+ */
+export function ScrollProgressBar() {
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 240,
+    damping: 32,
+    restDelta: 0.001,
+  });
+
+  if (prefersReducedMotion) return null;
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      style={{ scaleX, transformOrigin: '0% 50%' }}
+      className="pointer-events-none absolute bottom-[-1px] left-0 right-0 h-[2px] bg-[var(--accent-primary)] z-50"
+    />
+  );
+}
+
+/**
+ * ScrollReveal — Fast, GPU-only scroll entrance wrapper.
+ * Only animates transform and opacity for locked 60fps mobile scrolling.
  */
 export function ScrollReveal({
   children,
@@ -164,35 +173,27 @@ export function ScrollReveal({
 
   const variantsMap = {
     'fade-up': {
-      hidden: { opacity: 0, y: 24 },
+      hidden: { opacity: 0, y: 18 },
       visible: { opacity: 1, y: 0 },
     },
     'fade-left': {
-      hidden: { opacity: 0, x: -26 },
+      hidden: { opacity: 0, x: -20 },
       visible: { opacity: 1, x: 0 },
     },
     'fade-right': {
-      hidden: { opacity: 0, x: 26 },
+      hidden: { opacity: 0, x: 20 },
       visible: { opacity: 1, x: 0 },
     },
     'scale-up': {
-      hidden: { opacity: 0, scale: 0.94, y: 16 },
+      hidden: { opacity: 0, scale: 0.965, y: 12 },
       visible: { opacity: 1, scale: 1, y: 0 },
     },
     'clip-reveal': {
-      hidden: {
-        opacity: 0,
-        scale: 0.97,
-        clipPath: 'inset(6% 6% 6% 6% round 12px)',
-      },
-      visible: {
-        opacity: 1,
-        scale: 1,
-        clipPath: 'inset(0% 0% 0% 0% round 12px)',
-      },
+      hidden: { opacity: 0, scale: 0.975, y: 16 },
+      visible: { opacity: 1, scale: 1, y: 0 },
     },
     eyebrow: {
-      hidden: { opacity: 0, y: 12 },
+      hidden: { opacity: 0, y: 8 },
       visible: { opacity: 1, y: 0 },
     },
   };
@@ -206,8 +207,8 @@ export function ScrollReveal({
       animate={isVisible ? activeVariant.visible : activeVariant.hidden}
       transition={{
         duration,
-        delay: isVisible ? delay : 0,
-        ease: MOTION_TOKENS.ease.cinematic,
+        delay: isVisible ? Math.min(delay, 0.24) : 0,
+        ease: MOTION_TOKENS.ease.editorial,
       }}
       className={className}
       style={style}
@@ -219,11 +220,9 @@ export function ScrollReveal({
 }
 
 /**
- * HeadingReveal — Safe responsive left-to-right text reveal for primary section & hero headings.
- * - Preserves natural responsive word wrapping on mobile and desktop (no fragile word-splitting blocks).
- * - Reveals primary text smoothly from left to right via clip-path + subtle upward motion.
- * - Reveals the Karasuno orange accent span slightly after the primary text.
- * - Repeats cleanly when leaving and re-entering the viewport.
+ * HeadingReveal — Editorial display headline pairing bold geometric sans
+ * with an italic Fraunces serif accent word. Smooth GPU baseline rise
+ * (no fragile clipping of descenders or wrapped lines).
  */
 export function HeadingReveal({
   as = 'h2',
@@ -231,13 +230,13 @@ export function HeadingReveal({
   accentText,
   trailingText = '',
   className = '',
-  accentClassName = 'text-[#F26A21]',
+  accentClassName = 'font-serif-accent font-normal text-[var(--accent-primary)] pr-[0.04em]',
   delay = 0,
   alwaysVisible = false,
 }) {
   const prefersReducedMotion = usePrefersReducedMotion();
   const { ref, isVisible: inViewVisible } = useRepeatableInView({
-    entryThreshold: 0.15,
+    entryThreshold: 0.08,
     disabled: prefersReducedMotion || alwaysVisible,
   });
 
@@ -258,24 +257,14 @@ export function HeadingReveal({
   return (
     <MotionHeading
       ref={ref}
-      initial={false}
+      initial={alwaysVisible ? { opacity: 0, y: 20 } : false}
       animate={
-        isVisible
-          ? {
-              opacity: 1,
-              y: 0,
-              clipPath: 'inset(-10% -5% -15% -5%)',
-            }
-          : {
-              opacity: 0,
-              y: 22,
-              clipPath: 'inset(-10% 100% -15% -5%)',
-            }
+        isVisible ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }
       }
       transition={{
         duration: MOTION_TOKENS.duration.heading,
-        delay: isVisible ? delay : 0,
-        ease: MOTION_TOKENS.ease.cinematic,
+        delay: isVisible ? Math.min(delay, 0.18) : 0,
+        ease: MOTION_TOKENS.ease.editorial,
       }}
       className={className}
     >
@@ -284,24 +273,14 @@ export function HeadingReveal({
         <>
           {' '}
           <motion.span
-            initial={false}
+            initial={alwaysVisible ? { opacity: 0, y: 14 } : false}
             animate={
-              isVisible
-                ? {
-                    opacity: 1,
-                    y: 0,
-                    clipPath: 'inset(-10% -5% -15% -5%)',
-                  }
-                : {
-                    opacity: 0,
-                    y: 12,
-                    clipPath: 'inset(-10% 100% -15% -5%)',
-                  }
+              isVisible ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }
             }
             transition={{
-              duration: 0.65,
-              delay: isVisible ? delay + 0.16 : 0,
-              ease: MOTION_TOKENS.ease.cinematic,
+              duration: 0.56,
+              delay: isVisible ? Math.min(delay, 0.18) + 0.08 : 0,
+              ease: MOTION_TOKENS.ease.editorial,
             }}
             className={`inline-block ${accentClassName}`}
           >
@@ -315,66 +294,32 @@ export function HeadingReveal({
 }
 
 /**
- * LeadTextReveal — Selective word-by-word or smooth upward reveal for section descriptions.
- * Uses natural inline spans with spaces outside so responsive browser wrapping and text selection
- * work natively on all screen widths.
+ * LeadTextReveal — Smooth cohesive prose entrance (single GPU layer, zero jank on mobile).
  */
 export function LeadTextReveal({
   text,
   className = '',
-  delay = 0.08,
-  wordByWord = true,
+  delay = 0.06,
 }) {
-  const prefersReducedMotion = usePrefersReducedMotion();
-  const { ref, isVisible } = useRepeatableInView({
-    entryThreshold: 0.15,
-    disabled: prefersReducedMotion,
-  });
-
-  if (prefersReducedMotion || !wordByWord) {
-    return (
-      <ScrollReveal as="p" variant="fade-up" delay={delay} className={className}>
-        {text}
-      </ScrollReveal>
-    );
-  }
-
-  const words = text.split(' ');
-
   return (
-    <p ref={ref} className={className}>
-      {words.map((word, idx) => (
-        <span key={idx} className="inline">
-          <motion.span
-            initial={false}
-            animate={
-              isVisible
-                ? { opacity: 1, y: 0 }
-                : { opacity: 0, y: 10 }
-            }
-            transition={{
-              duration: 0.42,
-              delay: isVisible ? delay + Math.min(idx * 0.018, 0.38) : 0,
-              ease: MOTION_TOKENS.ease.cinematic,
-            }}
-            className="inline-block"
-          >
-            {word}
-          </motion.span>
-          {idx < words.length - 1 ? ' ' : ''}
-        </span>
-      ))}
-    </p>
+    <ScrollReveal
+      as="p"
+      variant="fade-up"
+      delay={delay}
+      duration={0.54}
+      className={className}
+    >
+      {text}
+    </ScrollReveal>
   );
 }
 
 /**
- * ParallaxElement — Restrained scroll-based vertical translation for individual images or accents.
- * Automatically disabled when prefers-reduced-motion is active.
+ * ParallaxElement — Subtle compositor-only scroll parallax for editorial imagery.
  */
 export function ParallaxElement({
   children,
-  offset = 18,
+  offset = 14,
   className = '',
 }) {
   const ref = useRef(null);
@@ -398,5 +343,45 @@ export function ParallaxElement({
     <motion.div ref={ref} style={{ y }} className={className}>
       {children}
     </motion.div>
+  );
+}
+
+/**
+ * EditorialMarquee — Restrained continuous typographic divider ribbon (pauses on hover).
+ */
+export function EditorialMarquee({
+  items = [
+    'Karasuno High',
+    'Fly High',
+    'The Freak Quick',
+    'Battle of the Garbage Dump',
+    'Spring High Nationals',
+    'Six Printed Memories',
+  ],
+}) {
+  const content = items.map((label, i) => (
+    <span key={`${label}-${i}`} className="inline-flex items-center gap-6 pr-6">
+      <span className="text-xs sm:text-[13px] font-medium tracking-[0.14em] uppercase text-[var(--text-secondary)]">
+        {label}
+      </span>
+      <span
+        aria-hidden="true"
+        className="font-serif-accent text-base text-[var(--accent-primary)]"
+      >
+        /
+      </span>
+    </span>
+  ));
+
+  return (
+    <div
+      aria-hidden="true"
+      className="editorial-marquee w-full overflow-hidden py-3.5 bg-[var(--bg-canvas-alt)] theme-border-b select-none"
+    >
+      <div className="editorial-marquee-track">
+        <div className="flex items-center whitespace-nowrap">{content}</div>
+        <div className="flex items-center whitespace-nowrap">{content}</div>
+      </div>
+    </div>
   );
 }

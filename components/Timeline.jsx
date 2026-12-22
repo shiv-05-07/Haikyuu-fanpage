@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { TIMELINE } from '@/data/haikyuuData';
 import { motion, useScroll, useTransform } from 'motion/react';
 import { Feather } from 'lucide-react';
+import DecodedImage from './DecodedImage';
 import {
   ScrollReveal,
   HeadingReveal,
@@ -23,58 +24,52 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion }) {
   const isImageLeft = idx % 2 === 0;
   const chapterNumber = String(idx + 1).padStart(2, '0');
   const totalChapters = String(total).padStart(2, '0');
-
-  const imageClipHidden = isImageLeft
-    ? 'inset(0% 100% 0% 0%)'
-    : 'inset(0% 0% 0% 100%)';
-
-  const ease = MOTION_TOKENS.ease.cinematic;
+  const ease = MOTION_TOKENS.ease.editorial;
 
   return (
     <article
       ref={chapterRef}
       aria-labelledby={`chapter-title-${chapterNumber}`}
-      className="relative pl-7 sm:pl-9 md:pl-0 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_64px_minmax(0,1fr)] md:grid-rows-[minmax(min-content,0.68fr)_minmax(min-content,1.32fr)] gap-y-4 md:gap-y-0"
+      className="relative pl-8 sm:pl-10 md:pl-0 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_64px_minmax(0,1fr)] md:grid-rows-[minmax(min-content,0.6fr)_minmax(min-content,1.4fr)] gap-y-4 md:gap-y-0"
     >
-      {/* Mobile Left-Rail Milestone Marker */}
+      {/* Mobile Left-Rail Node */}
       <div
         aria-hidden="true"
-        className="md:hidden absolute left-[2.5px] top-2.5 z-20 flex items-center justify-center"
+        className="md:hidden absolute left-[3px] top-2 z-20 flex items-center justify-center"
       >
         <span
-          className={`block w-3.5 h-3.5 rounded-full border-2 transition-all duration-300 ${
+          className={`block w-3 h-3 rounded-full border-2 transition-[background-color,border-color,transform] duration-200 ${
             isVisible
-              ? 'bg-[#F26A21] border-[#F26A21] ring-4 ring-[#F26A21]/18 scale-100'
-              : 'bg-[#F5F2EA] dark:bg-[#101010] border-neutral-400 dark:border-neutral-600 scale-90'
+              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] scale-110'
+              : 'bg-[var(--bg-canvas)] border-[var(--border-strong)] scale-95'
           }`}
         />
       </div>
 
-      {/* Desktop/Tablet Center-Spine Milestone Marker */}
+      {/* Desktop Center-Spine Node */}
       <div
         aria-hidden="true"
         className="hidden md:flex md:col-start-2 md:row-start-1 md:self-end md:pb-[7px] relative z-20 items-center justify-center"
       >
-        {/* Subtle Horizontal Hairline Connector toward Text Column */}
         <span
-          className={`absolute top-1/2 -translate-y-[calc(50%+3.5px)] h-px transition-all duration-500 ${
+          className={`absolute top-1/2 -translate-y-[calc(50%+3.5px)] h-px transition-opacity duration-300 ${
             isImageLeft ? 'left-1/2 w-5 lg:w-7' : 'right-1/2 w-5 lg:w-7'
           } ${
             isVisible
-              ? 'bg-[#F26A21]/55 opacity-100'
-              : 'bg-neutral-900/15 dark:bg-white/15 opacity-60'
+              ? 'bg-[var(--accent-primary)] opacity-60'
+              : 'bg-[var(--border-subtle)] opacity-70'
           }`}
         />
         <span
-          className={`relative block w-3 h-3 rounded-full border-2 transition-all duration-300 ${
+          className={`relative block w-3 h-3 rounded-full border-2 transition-[background-color,border-color,transform] duration-200 ${
             isVisible
-              ? 'bg-[#F26A21] border-[#F26A21] ring-[5px] ring-[#F26A21]/16 scale-105'
-              : 'bg-[#F5F2EA] dark:bg-[#101010] border-neutral-400 dark:border-neutral-600 scale-95'
+              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] scale-110'
+              : 'bg-[var(--bg-canvas)] border-[var(--border-strong)] scale-95'
           }`}
         />
       </div>
 
-      {/* 1. Chapter Number & Era Label */}
+      {/* Chapter Number & Date */}
       <div
         className={`order-1 md:row-start-1 md:self-end ${
           isImageLeft
@@ -87,32 +82,28 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion }) {
             !isImageLeft ? 'md:ml-auto' : ''
           }`}
         >
-          <div className="pb-3 md:pb-3.5 border-b border-neutral-900/14 dark:border-white/14">
-            <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between md:flex-col lg:flex-row lg:items-baseline lg:justify-between gap-1.5">
+          <div className="pb-3 theme-border-b">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <motion.div
                 initial={false}
                 animate={
                   prefersReducedMotion || isVisible
                     ? { opacity: 1, y: 0 }
-                    : { opacity: 0, y: 14 }
+                    : { opacity: 0, y: 12 }
                 }
-                transition={{
-                  duration: 0.52,
-                  delay: !prefersReducedMotion && isVisible ? 0.04 : 0,
-                  ease,
-                }}
+                transition={{ duration: 0.45, ease }}
                 className="flex items-baseline gap-1.5"
               >
                 <span
-                  className={`font-display text-4xl sm:text-5xl lg:text-[3.4rem] leading-none tracking-tight tabular-nums transition-colors duration-300 ${
+                  className={`font-mono text-3xl sm:text-4xl lg:text-[2.6rem] font-semibold leading-none tracking-tight tabular-nums transition-colors duration-200 ${
                     isVisible
-                      ? 'text-[#F26A21]'
-                      : 'text-neutral-500 dark:text-neutral-500'
+                      ? 'text-[var(--accent-primary)]'
+                      : 'text-[var(--text-muted)]'
                   }`}
                 >
                   {chapterNumber}
                 </span>
-                <span className="font-mono text-[11px] sm:text-xs font-medium tracking-[0.2em] text-neutral-500 dark:text-neutral-400 tabular-nums">
+                <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
                   / {totalChapters}
                 </span>
               </motion.div>
@@ -122,14 +113,14 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion }) {
                 animate={
                   prefersReducedMotion || isVisible
                     ? { opacity: 1, y: 0 }
-                    : { opacity: 0, y: 10 }
+                    : { opacity: 0, y: 8 }
                 }
                 transition={{
-                  duration: 0.5,
-                  delay: !prefersReducedMotion && isVisible ? 0.1 : 0,
+                  duration: 0.44,
+                  delay: !prefersReducedMotion && isVisible ? 0.05 : 0,
                   ease,
                 }}
-                className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-neutral-600 dark:text-neutral-400 leading-snug"
+                className="text-xs font-medium text-[var(--text-muted)]"
               >
                 {item.date}
               </motion.span>
@@ -138,7 +129,7 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion }) {
         </div>
       </div>
 
-      {/* 2. Cinematic Landscape Artwork (Preserves 1672x941 Composition with Zero Cropping) */}
+      {/* Landscape Chapter Artwork (GPU-only fade/rise, zero clipping) */}
       <div
         className={`order-2 md:row-start-1 md:row-span-2 md:self-center ${
           isImageLeft
@@ -150,45 +141,36 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion }) {
           initial={false}
           animate={
             prefersReducedMotion || isVisible
-              ? { opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' }
-              : { opacity: 0, clipPath: imageClipHidden }
+              ? { opacity: 1, y: 0, scale: 1 }
+              : { opacity: 0, y: 16, scale: 0.975 }
           }
-          transition={{
-            duration: 0.78,
-            delay: !prefersReducedMotion && isVisible ? 0.05 : 0,
-            ease,
-          }}
+          transition={{ duration: 0.56, ease }}
           className="group relative"
         >
-          <div className="relative w-full aspect-[1672/941] rounded-[3px] overflow-hidden border border-neutral-900/15 dark:border-white/15 group-hover:border-[#F26A21]/55 dark:group-hover:border-[#F26A21]/55 bg-neutral-950 shadow-[0_18px_42px_-18px_rgba(16,14,10,0.28)] dark:shadow-[0_22px_50px_-18px_rgba(0,0,0,0.8)] transition-[border-color,box-shadow] duration-300">
+          <div className="relative w-full aspect-[1672/941] rounded-xl overflow-hidden theme-border group-hover:border-[var(--accent-primary)] bg-[var(--bg-media)] shadow-[var(--shadow-card)] transition-colors duration-200">
             {!imgError ? (
-              <img
+              <DecodedImage
                 src={item.image}
                 alt={`${item.phase}: ${item.title} — ${item.date}`}
-                loading={idx === 0 ? 'eager' : 'lazy'}
-                decoding="async"
-                referrerPolicy="no-referrer"
                 onError={() => setImgError(true)}
-                className="w-full h-full object-contain object-center block transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.015]"
+                className="w-full h-full object-contain object-center block transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.02]"
               />
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-neutral-900 text-neutral-300">
+              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-[var(--bg-card)] text-[var(--text-primary)]">
                 <Feather
-                  className="w-6 h-6 text-[#F26A21] mb-2"
+                  className="w-6 h-6 text-[var(--accent-primary)] mb-2"
                   aria-hidden="true"
                 />
-                <span className="font-display text-2xl tracking-wide text-white">
-                  {item.title}
-                </span>
+                <span className="font-display text-2xl">{item.title}</span>
               </div>
             )}
           </div>
         </motion.figure>
       </div>
 
-      {/* 3. Chapter Heading & Editorial Description */}
+      {/* Chapter Title & Description */}
       <div
-        className={`order-3 md:row-start-2 md:self-start pt-1 md:pt-4 ${
+        className={`order-3 md:row-start-2 md:self-start pt-1 md:pt-5 ${
           isImageLeft
             ? 'md:col-start-3 md:pl-5 lg:pl-9'
             : 'md:col-start-1 md:pr-5 lg:pr-9'
@@ -205,14 +187,14 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion }) {
             animate={
               prefersReducedMotion || isVisible
                 ? { opacity: 1, y: 0 }
-                : { opacity: 0, y: 18 }
+                : { opacity: 0, y: 14 }
             }
             transition={{
-              duration: 0.56,
-              delay: !prefersReducedMotion && isVisible ? 0.14 : 0,
+              duration: 0.48,
+              delay: !prefersReducedMotion && isVisible ? 0.08 : 0,
               ease,
             }}
-            className="font-display text-3xl sm:text-4xl lg:text-[2.85rem] uppercase leading-[0.98] tracking-wide text-neutral-900 dark:text-neutral-50 mb-3.5 text-balance"
+            className="font-display text-2xl sm:text-3xl lg:text-[2.35rem] leading-[1.02] text-[var(--text-primary)] mb-3 text-balance"
           >
             {item.title}
           </motion.h3>
@@ -222,39 +204,24 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion }) {
             animate={
               prefersReducedMotion || isVisible
                 ? { opacity: 1, y: 0 }
-                : { opacity: 0, y: 14 }
+                : { opacity: 0, y: 10 }
             }
             transition={{
-              duration: 0.56,
-              delay: !prefersReducedMotion && isVisible ? 0.21 : 0,
+              duration: 0.48,
+              delay: !prefersReducedMotion && isVisible ? 0.13 : 0,
               ease,
             }}
-            className="text-neutral-700 dark:text-neutral-300 text-sm sm:text-base leading-relaxed font-normal max-w-[54ch]"
+            className="text-[var(--text-secondary)] text-[14px] sm:text-[15px] leading-[1.7] max-w-[52ch]"
           >
             {item.description}
           </motion.p>
 
-          <motion.div
-            aria-hidden="true"
-            initial={false}
-            animate={
-              prefersReducedMotion || isVisible
-                ? { opacity: 1, scaleX: 1 }
-                : { opacity: 0, scaleX: 0 }
-            }
-            transition={{
-              duration: 0.45,
-              delay: !prefersReducedMotion && isVisible ? 0.27 : 0,
-              ease,
-            }}
-            style={{ transformOrigin: 'left' }}
-            className="mt-5 flex items-center gap-2.5"
-          >
-            <span className="h-[2px] w-7 bg-[#F26A21]/85" />
-            {idx === total - 1 && (
-              <Feather className="w-3.5 h-3.5 text-[#F26A21]/75" />
-            )}
-          </motion.div>
+          {idx === total - 1 && (
+            <div className="mt-4 inline-flex items-center gap-2 text-xs font-mono text-[var(--accent-primary)]">
+              <Feather className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>National Stage Reached</span>
+            </div>
+          )}
         </div>
       </div>
     </article>
@@ -275,20 +242,17 @@ export default function Timeline() {
   return (
     <section
       id="timeline"
-      className="py-24 sm:py-32 px-4 sm:px-6 lg:px-10 bg-[#F5F2EA] dark:bg-[#101010] relative transition-colors border-b border-neutral-300 dark:border-neutral-800 overflow-x-clip"
+      className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 paper-canvas relative theme-border-b overflow-x-clip"
     >
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-halftone opacity-10 pointer-events-none"
-      />
-
-      <div className="max-w-[1340px] mx-auto relative z-10">
+      <div className="max-w-[1320px] mx-auto relative z-10">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 sm:mb-24 px-2">
+        <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-20 px-2">
           <ScrollReveal
             variant="eyebrow"
-            className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-[#F26A21] mb-4"
+            className="flex items-center justify-center gap-2 text-xs font-medium text-[var(--text-muted)] mb-4"
           >
+            <span className="font-mono text-[var(--accent-primary)]">04</span>
+            <span aria-hidden="true">·</span>
             <span>Chronology</span>
             <span aria-hidden="true">·</span>
             <span>The Ascent</span>
@@ -296,52 +260,52 @@ export default function Timeline() {
 
           <HeadingReveal
             as="h2"
-            primaryText="THE"
-            accentText="JOURNEY"
-            className="font-display text-5xl sm:text-7xl tracking-tight text-neutral-900 dark:text-neutral-50 mb-6"
+            primaryText="The"
+            accentText="journey"
+            className="font-display text-[clamp(2.4rem,5.5vw,4.5rem)] leading-[0.98] text-[var(--text-primary)] mb-5"
           />
 
           <LeadTextReveal
-            text="From an empty junior high club room to the roaring floors of the Spring High Nationals."
-            className="text-neutral-700 dark:text-neutral-300 text-base sm:text-lg font-normal"
+            text="From an empty junior high gym to the roaring court of the Spring High Nationals."
+            className="text-[var(--text-secondary)] text-base sm:text-lg leading-[1.65] max-w-[56ch] mx-auto"
           />
         </div>
 
-        {/* Chronological Editorial Chapters with Continuous Journey Spine */}
+        {/* Continuous Scroll Spine */}
         <div ref={timelineRef} className="relative">
-          {/* Mobile Vertical Progress Spine (Left Edge) */}
+          {/* Mobile Spine */}
           <div
             aria-hidden="true"
-            className="md:hidden absolute left-[9px] top-2.5 bottom-2.5 w-px pointer-events-none"
+            className="md:hidden absolute left-[8.5px] top-2 bottom-2 w-px pointer-events-none"
           >
-            <div className="absolute inset-0 bg-neutral-900/14 dark:bg-white/14" />
+            <div className="absolute inset-0 bg-[var(--border-subtle)]" />
             <motion.div
               style={{
                 scaleY: prefersReducedMotion ? 1 : lineScaleY,
                 transformOrigin: 'top',
               }}
-              className="absolute inset-y-0 left-[-0.25px] w-[1.5px] bg-[#F26A21]"
+              className="absolute inset-y-0 left-[-0.5px] w-[2px] bg-[var(--accent-primary)]"
             />
           </div>
 
-          {/* Desktop & Tablet Centered Vertical Journey Spine */}
+          {/* Desktop Centered Spine */}
           <div
             aria-hidden="true"
             className="hidden md:block absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-px pointer-events-none"
           >
-            <span className="absolute top-0 -left-[4px] w-[9px] h-px bg-neutral-900/25 dark:bg-white/25" />
-            <div className="absolute inset-0 bg-neutral-900/12 dark:bg-white/12" />
+            <span className="absolute top-0 -left-[4px] w-[9px] h-px bg-[var(--border-strong)]" />
+            <div className="absolute inset-0 bg-[var(--border-subtle)]" />
             <motion.div
               style={{
                 scaleY: prefersReducedMotion ? 1 : lineScaleY,
                 transformOrigin: 'top',
               }}
-              className="absolute inset-y-0 left-[-0.25px] w-[1.5px] bg-[#F26A21]"
+              className="absolute inset-y-0 left-[-0.5px] w-[2px] bg-[var(--accent-primary)]"
             />
-            <span className="absolute bottom-0 -left-[4px] w-[9px] h-px bg-neutral-900/25 dark:bg-white/25" />
+            <span className="absolute bottom-0 -left-[4px] w-[9px] h-px bg-[var(--border-strong)]" />
           </div>
 
-          <div className="space-y-16 sm:space-y-20 md:space-y-24 lg:space-y-32 py-4 md:py-6">
+          <div className="space-y-14 sm:space-y-20 lg:space-y-28 py-2 md:py-6">
             {TIMELINE.map((item, idx) => (
               <TimelineChapter
                 key={item.phase}
