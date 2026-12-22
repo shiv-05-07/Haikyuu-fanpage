@@ -15,10 +15,12 @@ function subscribeTheme(callback) {
 
 function getThemeSnapshot() {
   if (typeof window === 'undefined') return true;
-  const stored = localStorage.getItem('haikyuu_theme');
-  if (stored === 'light' || stored === 'dark') {
-    return stored === 'dark';
-  }
+  try {
+    const stored = localStorage.getItem('haikyuu_theme');
+    if (stored === 'light' || stored === 'dark') {
+      return stored === 'dark';
+    }
+  } catch {}
   return true; // Default: Warm Obsidian (dark mode)
 }
 

@@ -11,7 +11,7 @@
     --font-sans: var(--font-bricolage), 'Bricolage Grotesque', system-ui, sans-serif;
     --font-serif: var(--font-fraunces), 'Fraunces', Georgia, serif;
     --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
-    --font-jp: 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', sans-serif;
+    --font-jp: 'Noto Sans JP', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', system-ui, sans-serif;
     --nav-height: 68px;
 
     --bg-canvas: #F5F2EB;
@@ -44,6 +44,55 @@
 
     --shadow-card: 0 18px 44px -20px rgba(18, 16, 12, 0.16);
     --shadow-card-hover: 0 26px 56px -18px rgba(18, 16, 12, 0.22);
+
+    /* Stage 1.5: Rivalry Accent & Ambient Orb Tokens (Light Mode — soft watercolor wash on #FAF8F3) */
+    --rival-nekoma: #C82834;
+    --rival-nekoma-text: #9E1924;
+    --rival-nekoma-soft: rgba(200, 40, 52, 0.085);
+    --rival-nekoma-glow: rgba(200, 40, 52, 0.16);
+    --rival-nekoma-curtain: #A81F2A;
+    --rival-nekoma-curtain-alt: #7B141E;
+    --rival-nekoma-orb-1: rgba(214, 52, 62, 0.24);
+    --rival-nekoma-orb-2: rgba(235, 108, 62, 0.16);
+    --rival-nekoma-orb-3: rgba(186, 40, 68, 0.13);
+    --rival-nekoma-rim: rgba(200, 40, 52, 0.26);
+
+    --rival-aobajohsai: #0E8581;
+    --rival-aobajohsai-text: #085E5B;
+    --rival-aobajohsai-soft: rgba(14, 133, 129, 0.09);
+    --rival-aobajohsai-glow: rgba(14, 133, 129, 0.16);
+    --rival-aobajohsai-curtain: #0B6E6B;
+    --rival-aobajohsai-curtain-alt: #084E4C;
+    --rival-aobajohsai-orb-1: rgba(20, 158, 150, 0.22);
+    --rival-aobajohsai-orb-2: rgba(88, 198, 182, 0.17);
+    --rival-aobajohsai-orb-3: rgba(26, 124, 158, 0.13);
+    --rival-aobajohsai-rim: rgba(14, 133, 129, 0.26);
+
+    --rival-shiratorizawa: #7E2C8A;
+    --rival-shiratorizawa-text: #591B63;
+    --rival-shiratorizawa-soft: rgba(126, 44, 138, 0.085);
+    --rival-shiratorizawa-glow: rgba(126, 44, 138, 0.16);
+    --rival-shiratorizawa-curtain: #6A2475;
+    --rival-shiratorizawa-curtain-alt: #4B1754;
+    --rival-shiratorizawa-orb-1: rgba(138, 56, 156, 0.22);
+    --rival-shiratorizawa-orb-2: rgba(176, 98, 196, 0.15);
+    --rival-shiratorizawa-orb-3: rgba(96, 52, 146, 0.14);
+    --rival-shiratorizawa-rim: rgba(126, 44, 138, 0.26);
+
+    --rival-inarizaki: #A87200;
+    --rival-inarizaki-text: #6E4800;
+    --rival-inarizaki-soft: rgba(168, 114, 0, 0.10);
+    --rival-inarizaki-glow: rgba(168, 114, 0, 0.18);
+    --rival-inarizaki-curtain: #8C5E00;
+    --rival-inarizaki-curtain-alt: #603F00;
+    --rival-inarizaki-orb-1: rgba(212, 146, 22, 0.24);
+    --rival-inarizaki-orb-2: rgba(232, 178, 66, 0.17);
+    --rival-inarizaki-orb-3: rgba(172, 102, 18, 0.13);
+    --rival-inarizaki-rim: rgba(168, 114, 0, 0.28);
+
+    --rival-watermark-opacity: 0.072;
+    --rival-sheen-opacity: 0.30;
+    --rival-orb-blend: multiply;
 
     color-scheme: light;
   }
@@ -81,6 +130,55 @@
 
     --shadow-card: 0 22px 52px -20px rgba(0, 0, 0, 0.72);
     --shadow-card-hover: 0 30px 64px -18px rgba(0, 0, 0, 0.86);
+
+    /* Stage 1.5: Rivalry Accent & Ambient Orb Tokens (Dark Mode — rich atmospheric glow on #141412) */
+    --rival-nekoma: #E03E4A;
+    --rival-nekoma-text: #FF8C96;
+    --rival-nekoma-soft: rgba(224, 62, 74, 0.14);
+    --rival-nekoma-glow: rgba(224, 62, 74, 0.24);
+    --rival-nekoma-curtain: #9E212B;
+    --rival-nekoma-curtain-alt: #66131A;
+    --rival-nekoma-orb-1: rgba(224, 54, 68, 0.34);
+    --rival-nekoma-orb-2: rgba(235, 96, 46, 0.20);
+    --rival-nekoma-orb-3: rgba(162, 24, 48, 0.24);
+    --rival-nekoma-rim: rgba(224, 62, 74, 0.30);
+
+    --rival-aobajohsai: #1FB3AB;
+    --rival-aobajohsai-text: #6BE2DB;
+    --rival-aobajohsai-soft: rgba(31, 179, 171, 0.14);
+    --rival-aobajohsai-glow: rgba(31, 179, 171, 0.23);
+    --rival-aobajohsai-curtain: #116D69;
+    --rival-aobajohsai-curtain-alt: #0A4644;
+    --rival-aobajohsai-orb-1: rgba(26, 184, 174, 0.30);
+    --rival-aobajohsai-orb-2: rgba(88, 224, 198, 0.16);
+    --rival-aobajohsai-orb-3: rgba(20, 118, 162, 0.24);
+    --rival-aobajohsai-rim: rgba(31, 179, 171, 0.28);
+
+    --rival-shiratorizawa: #9D54C7;
+    --rival-shiratorizawa-text: #E0B2F7;
+    --rival-shiratorizawa-soft: rgba(157, 84, 199, 0.15);
+    --rival-shiratorizawa-glow: rgba(157, 84, 199, 0.25);
+    --rival-shiratorizawa-curtain: #642A82;
+    --rival-shiratorizawa-curtain-alt: #401854;
+    --rival-shiratorizawa-orb-1: rgba(156, 74, 198, 0.32);
+    --rival-shiratorizawa-orb-2: rgba(196, 102, 220, 0.17);
+    --rival-shiratorizawa-orb-3: rgba(94, 46, 166, 0.24);
+    --rival-shiratorizawa-rim: rgba(157, 84, 199, 0.30);
+
+    --rival-inarizaki: #D69E1F;
+    --rival-inarizaki-text: #F8CE6A;
+    --rival-inarizaki-soft: rgba(214, 158, 31, 0.14);
+    --rival-inarizaki-glow: rgba(214, 158, 31, 0.23);
+    --rival-inarizaki-curtain: #91650A;
+    --rival-inarizaki-curtain-alt: #5E4004;
+    --rival-inarizaki-orb-1: rgba(220, 158, 28, 0.30);
+    --rival-inarizaki-orb-2: rgba(242, 186, 68, 0.16);
+    --rival-inarizaki-orb-3: rgba(176, 98, 16, 0.22);
+    --rival-inarizaki-rim: rgba(214, 158, 31, 0.28);
+
+    --rival-watermark-opacity: 0.095;
+    --rival-sheen-opacity: 0.42;
+    --rival-orb-blend: screen;
 
     color-scheme: dark;
   }
@@ -276,6 +374,155 @@
   }
 }
 
+/* Stage 1.5: Spatial Depth, Ambient Blurred Orbs & Rivalry Stage Primitives */
+.rivalry-stage-shell {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-color: var(--stage-rim, var(--border-subtle));
+  box-shadow: var(--shadow-card), 0 0 0 1px var(--stage-soft, transparent);
+  overflow-x: clip;
+  overflow-y: clip;
+  transition: border-color 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rivalry-stage-sheen {
+  background: linear-gradient(
+    90deg,
+    transparent 4%,
+    var(--stage-accent, var(--accent-primary)) 50%,
+    transparent 96%
+  );
+  opacity: var(--rival-sheen-opacity, 0.35);
+  transition: background 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rivalry-stage-glow {
+  background: radial-gradient(
+      68% 68% at 28% 36%,
+      var(--stage-glow, var(--accent-soft)) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      60% 60% at 84% 78%,
+      var(--stage-soft, var(--accent-soft)) 0%,
+      transparent 70%
+    );
+  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Multi-orb GPU-composited ambient blur atmosphere (zero WebGL, lightweight on mobile) */
+@keyframes rivalryOrbDriftA {
+  0% {
+    transform: translate3d(-4%, -3%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(5%, 7%, 0) scale(1.09);
+  }
+  100% {
+    transform: translate3d(-2%, 4%, 0) scale(0.95);
+  }
+}
+
+@keyframes rivalryOrbDriftB {
+  0% {
+    transform: translate3d(4%, 5%, 0) scale(1.03);
+  }
+  50% {
+    transform: translate3d(-6%, -5%, 0) scale(0.93);
+  }
+  100% {
+    transform: translate3d(3%, -4%, 0) scale(1.1);
+  }
+}
+
+@keyframes rivalryOrbDriftC {
+  0% {
+    transform: translate3d(0%, 2%, 0) scale(0.96);
+  }
+  50% {
+    transform: translate3d(6%, -6%, 0) scale(1.07);
+  }
+  100% {
+    transform: translate3d(-5%, 5%, 0) scale(1.02);
+  }
+}
+
+.rivalry-ambient-layer {
+  mix-blend-mode: var(--rival-orb-blend, normal);
+}
+
+.rivalry-orb {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rivalry-orb-primary {
+  width: min(58vw, 640px);
+  height: min(58vw, 640px);
+  top: -22%;
+  left: -8%;
+  background: radial-gradient(
+    circle at center,
+    var(--stage-orb-1, var(--accent-soft)) 0%,
+    color-mix(in srgb, var(--stage-orb-1, var(--accent-soft)) 55%, transparent) 34%,
+    transparent 68%
+  );
+  animation: rivalryOrbDriftA 14s ease-in-out infinite alternate;
+}
+
+.rivalry-orb-secondary {
+  width: min(52vw, 560px);
+  height: min(52vw, 560px);
+  bottom: -24%;
+  right: -6%;
+  background: radial-gradient(
+    circle at center,
+    var(--stage-orb-2, var(--accent-soft)) 0%,
+    color-mix(in srgb, var(--stage-orb-2, var(--accent-soft)) 50%, transparent) 36%,
+    transparent 70%
+  );
+  animation: rivalryOrbDriftB 17s ease-in-out infinite alternate;
+}
+
+.rivalry-orb-tertiary {
+  width: min(44vw, 480px);
+  height: min(44vw, 480px);
+  top: 12%;
+  right: 18%;
+  background: radial-gradient(
+    circle at center,
+    var(--stage-orb-3, var(--accent-soft)) 0%,
+    color-mix(in srgb, var(--stage-orb-3, var(--accent-soft)) 45%, transparent) 38%,
+    transparent 70%
+  );
+  animation: rivalryOrbDriftC 12.5s ease-in-out infinite alternate;
+}
+
+@media (min-width: 768px) {
+  .rivalry-orb {
+    filter: blur(22px);
+  }
+}
+
+.rivalry-watermark {
+  color: var(--stage-accent, var(--text-primary));
+  opacity: var(--rival-watermark-opacity, 0.08);
+  transition: color 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.depth-layer {
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
 /* Subtle Manga Texture (lightweight gradient) */
 .bg-speed-lines {
   background: repeating-linear-gradient(
@@ -357,8 +604,20 @@
     animation: none !important;
   }
   .rivalry-poster,
-  .rivalry-poster-artwork {
+  .rivalry-poster-artwork,
+  .rivalry-stage-shell,
+  .rivalry-stage-sheen,
+  .rivalry-stage-glow,
+  .rivalry-watermark {
     transition: none !important;
+  }
+  .rivalry-orb {
+    animation: none !important;
+    will-change: auto !important;
+  }
+  .depth-layer,
+  .rivalry-watermark {
+    will-change: auto !important;
   }
   @media (hover: hover) and (pointer: fine) {
     .rivalry-poster:hover {

@@ -385,3 +385,393 @@ export function EditorialMarquee({
     </div>
   );
 }
+
+/**
+ * DepthLayer — Stage 1 scroll-linked GPU parallax primitive (`translate3d` only).
+ * Safe under `prefers-reduced-motion` (renders a plain static wrapper with zero scroll binding).
+ */
+export function DepthLayer({
+  children,
+  offset = 24,
+  speed = 1,
+  axis = 'y',
+  className = '',
+  style,
+  as = 'div',
+}) {
+  const ref = useRef(null);
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const distance = offset * speed;
+
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ['start end', 'end start'],
+  });
+
+  const delta = useTransform(scrollYProgress, [0, 1], [distance, -distance]);
+  const transformStyle = axis === 'x' ? { x: delta } : { y: delta };
+
+  if (prefersReducedMotion) {
+    const StaticTag = as;
+    return (
+      <StaticTag ref={ref} className={className} style={style}>
+        {children}
+      </StaticTag>
+    );
+  }
+
+  const MotionTag = motion[as] || motion.div;
+  return (
+    <MotionTag
+      ref={ref}
+      className={`depth-layer ${className}`}
+      style={{ ...style, ...transformStyle }}
+    >
+      {children}
+    </MotionTag>
+  );
+}
+
+const MASK_CLIP_HIDDEN = {
+  up: 'inset(100% 0% 0% 0%)',
+  down: 'inset(0% 0% 100% 0%)',
+  left: 'inset(0% 100% 0% 0%)',
+  right: 'inset(0% 0% 0% 100%)',
+};
+
+const MASK_OFFSET_HIDDEN = {
+  up: { y: 18, x: 0 },
+  down: { y: -18, x: 0 },
+  left: { x: -18, y: 0 },
+  right: { x: 18, y: 0 },
+};
+
+/**
+ * MaskReveal — Editorial `clip-path` + `transform` reveal primitive for headlines and artwork frames.
+ * Renders immediately visible under `prefers-reduced-motion`.
+ */
+export function MaskReveal({
+  children,
+  as = 'div',
+  direction = 'up',
+  delay = 0,
+  duration = 0.56,
+  revealKey,
+  immediate = false,
+  className = '',
+  style,
+}) {
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const { ref, isVisible: inViewVisible } = useRepeatableInView({
+    entryThreshold: MOTION_TOKENS.observer.entryThreshold,
+    disabled: prefersReducedMotion || immediate,
+  });
+
+  const isVisible = immediate || inViewVisible;
+  const hiddenClip = MASK_CLIP_HIDDEN[direction] || MASK_CLIP_HIDDEN.up;
+  const hiddenOffset = MASK_OFFSET_HIDDEN[direction] || MASK_OFFSET_HIDDEN.up;
+
+  if (prefersReducedMotion) {
+    const StaticTag = as;
+    return (
+      <StaticTag ref={ref} className={className} style={style}>
+        {children}
+      </StaticTag>
+    );
+  }
+
+  const MotionTag = motion[as] || motion.div;
+  return (
+    <MotionTag
+      key={revealKey}
+      ref={ref}
+      initial={immediate ? { clipPath: hiddenClip, opacity: 0.4, ...hiddenOffset } : false}
+      animate={
+        isVisible
+          ? { clipPath: 'inset(0% 0% 0% 0%)', opacity: 1, x: 0, y: 0 }
+          : { clipPath: hiddenClip, opacity: 0.35, ...hiddenOffset }
+      }
+      transition={{
+        duration,
+        delay: isVisible ? Math.min(delay, 0.25) : 0,
+        ease: MOTION_TOKENS.ease.cinematic,
+      }}
+      style={{ willChange: 'clip-path, transform, opacity', ...style }}
+      className={className}
+    >
+      {children}
+    </MotionTag>
+  );
+}
+
+/**
+ * Build an organic undulating liquid wave SVG path spanning viewBox (0 0 1000 1000).
+ * edgeY: vertical baseline of the wave crest (0 = top edge, 1000 = bottom edge).
+ * amp: vertical crest amplitude (0 = flat).
+ * phase: horizontal phase shift in radians.
+ * fillFrom: 'bottom' fills from crest downward to y=1160; 'top' fills from crest upward to y=-160.
+ */
+function buildWavePath(edgeY, amp, phase, fillFrom = 'bottom') {
+  const segments = 24;
+  const sampleY = (t) =>
+    edgeY +
+    Math.sin(t * Math.PI * 2 + phase) * amp +
+    Math.sin(t * Math.PI * 3.5 - phase * 0.72) * (amp * 0.34) +
+    Math.cos(t * Math.PI * 5 + phase * 1.15) * (amp * 0.12);
+
+  let curve = `M 0 ${sampleY(0).toFixed(1)}`;
+  for (let i = 1; i <= segments; i += 1) {
+    const t = i / segments;
+    const x = (t * 1000).toFixed(1);
+    const y = sampleY(t).toFixed(1);
+    curve += ` L ${x} ${y}`;
+  }
+
+  if (fillFrom === 'top') {
+    return `${curve} L 1000 -160 L 0 -160 Z`;
+  }
+  return `${curve} L 1000 1160 L 0 1160 Z`;
+}
+
+/**
+ * Evaluate cubic-bezier(p1x, p1y, p2x, p2y) cleanly using Newton-Raphson refinement
+ * so the curtain matches `cubic-bezier(0.22, 1, 0.36, 1)` smoothly frame by frame.
+ */
+function createCubicBezier(p1x, p1y, p2x, p2y) {
+  const cx = 3 * p1x;
+  const bx = 3 * (p2x - p1x) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * p1y;
+  const by = 3 * (p2y - p1y) - cy;
+  const ay = 1 - cy - by;
+
+  const sampleX = (t) => ((ax * t + bx) * t + cx) * t;
+  const sampleY = (t) => ((ay * t + by) * t + cy) * t;
+  const sampleDerivX = (t) => (3 * ax * t + 2 * bx) * t + cx;
+
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let t = x;
+    for (let i = 0; i < 6; i += 1) {
+      const err = sampleX(t) - x;
+      if (Math.abs(err) < 1e-4) break;
+      const d = sampleDerivX(t);
+      if (Math.abs(d) < 1e-5) break;
+      t -= err / d;
+    }
+    return sampleY(Math.max(0, Math.min(1, t)));
+  };
+}
+
+// Flood-in: weighty, decisive sweep gliding cleanly into full coverage.
+const easeFloodIn = createCubicBezier(0.22, 1, 0.36, 1);
+// Recede-out: silky decelerating exit revealing the newly focused stage.
+const easeRecedeOut = createCubicBezier(0.32, 0.04, 0.2, 1);
+
+const CURTAIN_SOLID_RECT = 'M 0 -160 L 1000 -160 L 1000 1160 L 0 1160 Z';
+const CURTAIN_FLOOD_END = 0.46;
+const CURTAIN_SWAP_POINT = 0.49;
+const CURTAIN_PLATEAU_END = 0.56;
+
+/**
+ * StageCurtain — Reusable bounded-stage animated SVG wave/curtain overlay (zero WebGL).
+ * Sequence (default ~1180ms):
+ *   1. Flood in (0% -> 46%, ~543ms): Weighty upward wave sweeps to cover 100% of the stage.
+ *   2. Peak hold & atomic swap (46% -> 56%, ~118ms): Brief pause at full coverage while
+ *      `onMidpoint()` swaps artwork, ambient orbs, watermark, and copy underneath.
+ *   3. Recede out (56% -> 100%, ~519ms): Silky decelerating exit revealing the new stage.
+ * Rapid-click resilient: seamlessly retargets color/callback & accelerates when interrupted
+ * instead of freezing, queuing a sluggish backlog, or leaving the wave stuck over the stage.
+ */
+export function StageCurtain({
+  triggerId = 0,
+  color = 'var(--accent-primary)',
+  secondaryColor = 'var(--bg-media)',
+  durationMs = 1180,
+  onMidpoint,
+  onComplete,
+  className = '',
+}) {
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const overlayRef = useRef(null);
+  const mainPathRef = useRef(null);
+  const leadPathRef = useRef(null);
+
+  const rafRef = useRef(null);
+  const midpointFiredRef = useRef(false);
+  const activeColorRef = useRef(color);
+  const activeSecondaryRef = useRef(secondaryColor);
+  const onMidpointRef = useRef(onMidpoint);
+  const onCompleteRef = useRef(onComplete);
+  const lastTriggerRef = useRef(triggerId);
+  const progressRef = useRef(0);
+  const runningRef = useRef(false);
+  const speedRef = useRef(1);
+  const lastFrameRef = useRef(0);
+
+  useEffect(() => {
+    onMidpointRef.current = onMidpoint;
+    onCompleteRef.current = onComplete;
+  });
+
+  useEffect(() => {
+    activeColorRef.current = color;
+    activeSecondaryRef.current = secondaryColor;
+    if (mainPathRef.current) mainPathRef.current.setAttribute('fill', color);
+    if (leadPathRef.current) leadPathRef.current.setAttribute('fill', secondaryColor);
+  }, [color, secondaryColor]);
+
+  useEffect(() => {
+    // Ignore initial mount (triggerId === 0) or unchanged trigger
+    if (!triggerId || triggerId === lastTriggerRef.current) return undefined;
+    lastTriggerRef.current = triggerId;
+
+    // Under reduced motion, swap cleanly without running the wave sweep.
+    if (prefersReducedMotion) {
+      onMidpointRef.current?.();
+      onCompleteRef.current?.();
+      return undefined;
+    }
+
+    const overlay = overlayRef.current;
+    const mainPath = mainPathRef.current;
+    const leadPath = leadPathRef.current;
+    if (!overlay || !mainPath || !leadPath) {
+      onMidpointRef.current?.();
+      onCompleteRef.current?.();
+      return undefined;
+    }
+
+    const applyFrame = (p) => {
+      // Phase 1 (0 -> 0.46): weighty upward flood from bottom edge with prominent organic crest
+      if (p < CURTAIN_FLOOD_END) {
+        const localT = p / CURTAIN_FLOOD_END;
+        const eased = easeFloodIn(localT);
+        const edgeY = 1140 - eased * 1290;
+        const waveEnv = Math.sin(localT * Math.PI);
+        const amp = waveEnv * 92;
+        const phase = localT * 3.4;
+        const leadY = edgeY - waveEnv * 68;
+        mainPath.setAttribute('d', buildWavePath(edgeY, amp, phase, 'bottom'));
+        leadPath.setAttribute('d', buildWavePath(leadY, amp * 1.16, phase + 1.05, 'bottom'));
+        return;
+      }
+
+      // Phase 2 (0.46 -> 0.56): intentional solid peak hold for atomic zero-flicker swap
+      if (p <= CURTAIN_PLATEAU_END) {
+        mainPath.setAttribute('d', CURTAIN_SOLID_RECT);
+        leadPath.setAttribute('d', CURTAIN_SOLID_RECT);
+        return;
+      }
+
+      // Phase 3 (0.56 -> 1.0): silky decelerating recede upward off the top edge
+      const localT = (p - CURTAIN_PLATEAU_END) / (1 - CURTAIN_PLATEAU_END);
+      const eased = easeRecedeOut(localT);
+      const edgeY = 1140 - eased * 1290;
+      const waveEnv = Math.sin(localT * Math.PI);
+      const amp = waveEnv * 84;
+      const phase = 3.4 + localT * 3.2;
+      const leadY = edgeY + waveEnv * 58;
+      mainPath.setAttribute('d', buildWavePath(edgeY, amp, phase, 'top'));
+      leadPath.setAttribute('d', buildWavePath(leadY, amp * 1.14, phase - 0.85, 'top'));
+    };
+
+    // Rapid-click resilience:
+    // Case A: Already mid-flood before atomic swap — recolor immediately & gently accelerate to peak.
+    if (runningRef.current && progressRef.current < CURTAIN_SWAP_POINT) {
+      mainPath.setAttribute('fill', activeColorRef.current);
+      leadPath.setAttribute('fill', activeSecondaryRef.current);
+      speedRef.current = Math.max(speedRef.current, 1.38);
+      return undefined;
+    }
+
+    // Case B: Still inside the solid peak hold (zero-flicker window) — swap immediately & hold briefly!
+    if (runningRef.current && progressRef.current <= CURTAIN_PLATEAU_END) {
+      mainPath.setAttribute('fill', activeColorRef.current);
+      leadPath.setAttribute('fill', activeSecondaryRef.current);
+      progressRef.current = CURTAIN_SWAP_POINT;
+      midpointFiredRef.current = true;
+      speedRef.current = Math.max(speedRef.current, 1.28);
+      onMidpointRef.current?.();
+      return undefined;
+    }
+
+    // Case C: Idle or already receding out — start a fresh, responsive sweep cleanly.
+    const wasReceding = runningRef.current && progressRef.current > CURTAIN_PLATEAU_END;
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    midpointFiredRef.current = false;
+    runningRef.current = true;
+    progressRef.current = 0;
+    speedRef.current = wasReceding ? 1.48 : 1;
+    lastFrameRef.current = performance.now();
+
+    mainPath.setAttribute('fill', activeColorRef.current);
+    leadPath.setAttribute('fill', activeSecondaryRef.current);
+    overlay.style.visibility = 'visible';
+    overlay.style.opacity = '1';
+    applyFrame(0);
+
+    const tick = (now) => {
+      const dt = Math.min(64, Math.max(0, now - lastFrameRef.current));
+      lastFrameRef.current = now;
+      const p = Math.min(1, progressRef.current + (dt * speedRef.current) / durationMs);
+      progressRef.current = p;
+
+      applyFrame(p);
+
+      if (p >= CURTAIN_SWAP_POINT && !midpointFiredRef.current) {
+        midpointFiredRef.current = true;
+        onMidpointRef.current?.();
+      }
+
+      if (p < 1) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        rafRef.current = null;
+        runningRef.current = false;
+        progressRef.current = 0;
+        speedRef.current = 1;
+        overlay.style.visibility = 'hidden';
+        overlay.style.opacity = '0';
+        onCompleteRef.current?.();
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+    return undefined;
+  }, [triggerId, durationMs, prefersReducedMotion]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      runningRef.current = false;
+      speedRef.current = 1;
+    };
+  }, []);
+
+  return (
+    <div
+      ref={overlayRef}
+      aria-hidden="true"
+      style={{ visibility: 'hidden', opacity: 0, transform: 'translate3d(0,0,0)' }}
+      className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}
+    >
+      <svg
+        viewBox="0 0 1000 1000"
+        preserveAspectRatio="none"
+        className="w-full h-full block"
+      >
+        <path ref={leadPathRef} fill={secondaryColor} d="" />
+        <path ref={mainPathRef} fill={color} d="" />
+      </svg>
+    </div>
+  );
+}

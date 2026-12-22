@@ -402,23 +402,25 @@ function isDomImgReadyForCharacter(imgEl, url, charId) {
 
 function subscribeTheme(callback) {
   if (typeof window === 'undefined') return () => {};
-  const mql = window.matchMedia('(prefers-color-scheme: dark)');
+  const mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   window.addEventListener('haikyuu-theme-change', callback);
   window.addEventListener('storage', callback);
-  mql.addEventListener('change', callback);
+  mql?.addEventListener('change', callback);
   return () => {
     window.removeEventListener('haikyuu-theme-change', callback);
     window.removeEventListener('storage', callback);
-    mql.removeEventListener('change', callback);
+    mql?.removeEventListener('change', callback);
   };
 }
 
 function getThemeSnapshot() {
   if (typeof window === 'undefined') return true;
-  const stored = localStorage.getItem('haikyuu_theme');
-  if (stored === 'dark' || stored === 'light') {
-    return stored === 'dark';
-  }
+  try {
+    const stored = localStorage.getItem('haikyuu_theme');
+    if (stored === 'dark' || stored === 'light') {
+      return stored === 'dark';
+    }
+  } catch {}
   return true;
 }
 

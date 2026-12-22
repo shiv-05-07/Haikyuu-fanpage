@@ -5,7 +5,6 @@ import {
   JetBrains_Mono,
 } from 'next/font/google';
 import './globals.css';
-import LiquidGlassProvider from '@/components/LiquidGlassProvider';
 
 const bricolageGrotesque = Bricolage_Grotesque({
   subsets: ['latin'],
@@ -72,10 +71,6 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap"
-        />
-        <link
           rel="preload"
           as="image"
           href="/assets/aistudio/hinataspike.webp"
@@ -86,7 +81,6 @@ export default function RootLayout({
         className="font-sans antialiased bg-[var(--bg-canvas)] text-[var(--text-primary)] selection:bg-[var(--accent-primary)] selection:text-[var(--accent-on-primary)] transition-colors duration-200"
         suppressHydrationWarning
       >
-        <LiquidGlassProvider />
         {children}
       </body>
     </html>

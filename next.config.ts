@@ -22,15 +22,19 @@ const nextConfig = (phase: string): NextConfig => ({
       },
     ],
   },
-  output: 'standalone',
-  outputFileTracingExcludes: {
-    '*': [
-      '**/node_modules/typescript/**/*',
-      '**/node_modules/caniuse-lite/**/*',
-      '**/node_modules/sharp/**/*',
-      '**/node_modules/@img/**/*',
-    ],
-  },
+  ...(process.env.VERCEL
+    ? {}
+    : {
+        output: 'standalone',
+        outputFileTracingExcludes: {
+          '*': [
+            '**/node_modules/typescript/**/*',
+            '**/node_modules/caniuse-lite/**/*',
+            '**/node_modules/sharp/**/*',
+            '**/node_modules/@img/**/*',
+          ],
+        },
+      }),
   transpilePackages: ['motion'],
   webpack: (config, {dev}) => {
     // HMR is disabled in AI Studio via DISABLE_HMR env var.
