@@ -94,6 +94,14 @@
     --rival-sheen-opacity: 0.30;
     --rival-orb-blend: multiply;
 
+    /* Stage 2: Editorial Depth Watermark & Spine Tokens (Light Mode) */
+    --editorial-watermark-color: #121210;
+    --editorial-watermark-opacity: 0.042;
+    --story-watermark-opacity: 0.05;
+    --timeline-numeral-opacity: 0.055;
+    --spine-track: rgba(18, 18, 16, 0.14);
+    --spine-node-glow: 0 0 0 5px rgba(217, 78, 31, 0.16);
+
     color-scheme: light;
   }
 
@@ -179,6 +187,14 @@
     --rival-watermark-opacity: 0.095;
     --rival-sheen-opacity: 0.42;
     --rival-orb-blend: screen;
+
+    /* Stage 2: Editorial Depth Watermark & Spine Tokens (Dark Mode) */
+    --editorial-watermark-color: #F4F1EA;
+    --editorial-watermark-opacity: 0.048;
+    --story-watermark-opacity: 0.055;
+    --timeline-numeral-opacity: 0.068;
+    --spine-track: rgba(244, 241, 234, 0.12);
+    --spine-node-glow: 0 0 0 5px rgba(255, 110, 64, 0.18);
 
     color-scheme: dark;
   }
@@ -523,6 +539,39 @@
   transform: translate3d(0, 0, 0);
 }
 
+/* Stage 2: Editorial Watermarks & Timeline Focal Node */
+.editorial-watermark {
+  color: var(--editorial-watermark-color, var(--text-primary));
+  opacity: var(--editorial-watermark-opacity, 0.045);
+  user-select: none;
+  pointer-events: none;
+}
+
+.story-watermark {
+  color: var(--accent-primary);
+  opacity: var(--story-watermark-opacity, 0.05);
+  user-select: none;
+  pointer-events: none;
+}
+
+.timeline-numeral-bg {
+  color: var(--editorial-watermark-color, var(--text-primary));
+  opacity: var(--timeline-numeral-opacity, 0.06);
+  transition: color 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  user-select: none;
+  pointer-events: none;
+}
+
+.timeline-numeral-bg[data-focal='true'] {
+  color: var(--accent-primary);
+  opacity: 0.11;
+}
+
+.timeline-node-active {
+  box-shadow: var(--spine-node-glow);
+}
+
 /* Subtle Manga Texture (lightweight gradient) */
 .bg-speed-lines {
   background: repeating-linear-gradient(
@@ -608,7 +657,8 @@
   .rivalry-stage-shell,
   .rivalry-stage-sheen,
   .rivalry-stage-glow,
-  .rivalry-watermark {
+  .rivalry-watermark,
+  .timeline-numeral-bg {
     transition: none !important;
   }
   .rivalry-orb {

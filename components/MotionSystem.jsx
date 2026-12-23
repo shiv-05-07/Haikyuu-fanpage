@@ -54,18 +54,69 @@ export function usePrefersReducedMotion() {
   );
 }
 
+function subscribeFinePointer(callback) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  const mql = window.matchMedia('(hover: hover) and (pointer: fine)');
+  mql.addEventListener('change', callback);
+  return () => mql.removeEventListener('change', callback);
+}
+
+function getFinePointerSnapshot() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
+function getFinePointerServerSnapshot() {
+  return false;
+}
+
+export function useHasFinePointer() {
+  return useSyncExternalStore(
+    subscribeFinePointer,
+    getFinePointerSnapshot,
+    getFinePointerServerSnapshot
+  );
+}
+
+function subscribeCompactViewport(callback) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  const mql = window.matchMedia('(max-width: 767px)');
+  mql.addEventListener('change', callback);
+  return () => mql.removeEventListener('change', callback);
+}
+
+function getCompactViewportSnapshot() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(max-width: 767px)').matches;
+}
+
+function getCompactViewportServerSnapshot() {
+  return false;
+}
+
+export function useIsCompactViewport() {
+  return useSyncExternalStore(
+    subscribeCompactViewport,
+    getCompactViewportSnapshot,
+    getCompactViewportServerSnapshot
+  );
+}
+
 /**
  * Repeatable intersection observer tuned for smooth 60fps mobile & laptop scrolling.
  * - Defaults to visible so SSR & first paint never leave blank holes.
  * - Resets only once completely off-screen (no flickering near viewport edges).
+ * - Optional `once: true` keeps elements visible permanently after first entry.
  */
 export function useRepeatableInView({
   entryThreshold = MOTION_TOKENS.observer.entryThreshold,
   disabled = false,
+  once = false,
 } = {}) {
   const elementRef = useRef(null);
   const [isVisible, setIsVisible] = useState(true);
   const isVisibleRef = useRef(true);
+  const hasEnteredRef = useRef(false);
 
   useEffect(() => {
     const node = elementRef.current;
@@ -92,26 +143,29 @@ export function useRepeatableInView({
             : entryThreshold;
 
         if (!entry.isIntersecting || entry.intersectionRatio <= 0) {
+          if (once && hasEnteredRef.current) return;
           if (isVisibleRef.current) {
             isVisibleRef.current = false;
             setIsVisible(false);
           }
         } else if (entry.intersectionRatio >= effectiveEntry) {
+          hasEnteredRef.current = true;
           if (!isVisibleRef.current) {
             isVisibleRef.current = true;
             setIsVisible(true);
           }
+          if (once) observer.disconnect();
         }
       },
       {
-        threshold: [0, 0.04, 0.08, 0.15, 0.3],
+        threshold: [0, 0.02, 0.04, 0.08, 0.15, 0.3],
         rootMargin: '80px 0px 80px 0px',
       }
     );
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [entryThreshold, disabled]);
+  }, [entryThreshold, disabled, once]);
 
   return { ref: elementRef, isVisible: disabled ? true : isVisible };
 }
@@ -387,7 +441,7 @@ export function EditorialMarquee({
 }
 
 /**
- * DepthLayer — Stage 1 scroll-linked GPU parallax primitive (`translate3d` only).
+ * DepthLayer — Stage 1/2 scroll-linked GPU parallax primitive (`translate3d` + optional `scale`).
  * Safe under `prefers-reduced-motion` (renders a plain static wrapper with zero scroll binding).
  */
 export function DepthLayer({
@@ -395,6 +449,9 @@ export function DepthLayer({
   offset = 24,
   speed = 1,
   axis = 'y',
+  range,
+  scaleRange,
+  scrollOffset = ['start end', 'end start'],
   className = '',
   style,
   as = 'div',
@@ -402,16 +459,29 @@ export function DepthLayer({
   const ref = useRef(null);
   const prefersReducedMotion = usePrefersReducedMotion();
   const distance = offset * speed;
+  const outputRange = Array.isArray(range) && range.length === 2
+    ? range
+    : [distance, -distance];
+  const isStatic = outputRange[0] === 0 && outputRange[1] === 0 && !scaleRange;
 
   const { scrollYProgress } = useScroll({
     target: ref,
-    offset: ['start end', 'end start'],
+    offset: scrollOffset,
   });
 
-  const delta = useTransform(scrollYProgress, [0, 1], [distance, -distance]);
-  const transformStyle = axis === 'x' ? { x: delta } : { y: delta };
+  const delta = useTransform(scrollYProgress, [0, 1], outputRange);
+  const scaleValue = useTransform(
+    scrollYProgress,
+    [0, 1],
+    scaleRange || [1, 1]
+  );
 
-  if (prefersReducedMotion) {
+  const transformStyle = {
+    ...(axis === 'x' ? { x: delta } : { y: delta }),
+    ...(scaleRange ? { scale: scaleValue } : null),
+  };
+
+  if (prefersReducedMotion || isStatic) {
     const StaticTag = as;
     return (
       <StaticTag ref={ref} className={className} style={style}>
@@ -432,6 +502,52 @@ export function DepthLayer({
   );
 }
 
+/**
+ * ScrollProgressSpine — Reusable scroll-scrubbed vertical progress line (`scaleY` from top).
+ * Renders statically filled at `scaleY: 1` under `prefers-reduced-motion: reduce`.
+ */
+export function ScrollProgressSpine({
+  targetRef,
+  offset = ['start 72%', 'end 30%'],
+  showCaps = false,
+  className = '',
+  trackClassName = 'bg-[var(--spine-track,var(--border-subtle))]',
+  fillClassName = 'bg-[var(--accent-primary)]',
+}) {
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: targetRef,
+    offset,
+  });
+
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 220,
+    damping: 32,
+    restDelta: 0.001,
+  });
+  const scaleY = useTransform(smoothProgress, [0, 1], [0.02, 1]);
+
+  return (
+    <div aria-hidden="true" className={`pointer-events-none ${className}`}>
+      {showCaps && (
+        <span className="absolute top-0 -left-[4px] w-[9px] h-px bg-[var(--border-strong)]" />
+      )}
+      <div className={`absolute inset-0 ${trackClassName}`} />
+      <motion.div
+        style={{
+          scaleY: prefersReducedMotion ? 1 : scaleY,
+          transformOrigin: 'top',
+          willChange: prefersReducedMotion ? 'auto' : 'transform',
+        }}
+        className={`absolute inset-y-0 left-[-0.5px] w-[2px] rounded-full ${fillClassName}`}
+      />
+      {showCaps && (
+        <span className="absolute bottom-0 -left-[4px] w-[9px] h-px bg-[var(--border-strong)]" />
+      )}
+    </div>
+  );
+}
+
 const MASK_CLIP_HIDDEN = {
   up: 'inset(100% 0% 0% 0%)',
   down: 'inset(0% 0% 100% 0%)',
@@ -448,6 +564,9 @@ const MASK_OFFSET_HIDDEN = {
 
 /**
  * MaskReveal — Editorial `clip-path` + `transform` reveal primitive for headlines and artwork frames.
+ * Attaches the IntersectionObserver ref to an unclipped, untransformed outer wrapper so
+ * `clip-path: inset(...)` never collapses the observed intersection rectangle to 0x0.
+ * Supports optional `once` and `settleScale` (e.g. `[1.04, 1]`) for crisp inner-image settling.
  * Renders immediately visible under `prefers-reduced-motion`.
  */
 export function MaskReveal({
@@ -455,16 +574,19 @@ export function MaskReveal({
   as = 'div',
   direction = 'up',
   delay = 0,
-  duration = 0.56,
+  duration = 0.62,
   revealKey,
   immediate = false,
+  once = false,
+  settleScale,
   className = '',
   style,
 }) {
   const prefersReducedMotion = usePrefersReducedMotion();
   const { ref, isVisible: inViewVisible } = useRepeatableInView({
-    entryThreshold: MOTION_TOKENS.observer.entryThreshold,
+    entryThreshold: 0.02,
     disabled: prefersReducedMotion || immediate,
+    once,
   });
 
   const isVisible = immediate || inViewVisible;
@@ -481,26 +603,42 @@ export function MaskReveal({
   }
 
   const MotionTag = motion[as] || motion.div;
+  const hasSettleScale = Array.isArray(settleScale) && settleScale.length === 2;
+  const transition = {
+    duration,
+    delay: isVisible ? Math.min(delay, 0.25) : 0,
+    ease: MOTION_TOKENS.ease.cinematic,
+  };
+
   return (
-    <MotionTag
-      key={revealKey}
-      ref={ref}
-      initial={immediate ? { clipPath: hiddenClip, opacity: 0.4, ...hiddenOffset } : false}
-      animate={
-        isVisible
-          ? { clipPath: 'inset(0% 0% 0% 0%)', opacity: 1, x: 0, y: 0 }
-          : { clipPath: hiddenClip, opacity: 0.35, ...hiddenOffset }
-      }
-      transition={{
-        duration,
-        delay: isVisible ? Math.min(delay, 0.25) : 0,
-        ease: MOTION_TOKENS.ease.cinematic,
-      }}
-      style={{ willChange: 'clip-path, transform, opacity', ...style }}
-      className={className}
-    >
-      {children}
-    </MotionTag>
+    <div ref={ref} className={className} style={style}>
+      <MotionTag
+        key={revealKey}
+        initial={immediate ? { clipPath: hiddenClip, opacity: 0.4, ...hiddenOffset } : false}
+        animate={
+          isVisible
+            ? { clipPath: 'inset(0% 0% 0% 0%)', opacity: 1, x: 0, y: 0 }
+            : { clipPath: hiddenClip, opacity: 0.35, ...hiddenOffset }
+        }
+        transition={transition}
+        style={{ willChange: 'clip-path, transform, opacity' }}
+        className="w-full h-full flex items-center justify-center"
+      >
+        {hasSettleScale ? (
+          <motion.div
+            initial={false}
+            animate={{ scale: isVisible ? settleScale[1] : settleScale[0] }}
+            transition={{ ...transition, duration: duration + 0.14 }}
+            style={{ willChange: 'transform' }}
+            className="w-full h-full flex items-center justify-center"
+          >
+            {children}
+          </motion.div>
+        ) : (
+          children
+        )}
+      </MotionTag>
+    </div>
   );
 }
 

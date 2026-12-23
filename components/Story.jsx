@@ -5,14 +5,18 @@ import {
   ScrollReveal,
   HeadingReveal,
   LeadTextReveal,
-  ParallaxElement,
+  DepthLayer,
+  MaskReveal,
+  useIsCompactViewport,
 } from './MotionSystem';
 
 export default function Story() {
+  const isCompact = useIsCompactViewport();
+
   return (
     <section
       id="story"
-      className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 paper-canvas relative overflow-hidden theme-border-b"
+      className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 paper-canvas relative overflow-x-clip theme-border-b"
     >
       <div className="max-w-7xl mx-auto relative z-10">
         {/* Section Header */}
@@ -41,22 +45,50 @@ export default function Story() {
           />
         </div>
 
-        {/* Featured Editorial Quote */}
-        <ScrollReveal
-          variant="scale-up"
-          className="mb-20 sm:mb-24 px-6 py-10 sm:px-12 sm:py-14 rounded-2xl surface-card text-center"
-        >
-          <blockquote className="font-serif-accent text-2xl sm:text-4xl text-[var(--text-primary)] leading-[1.3] max-w-[28ch] mx-auto">
-            &ldquo;Talent is something you make bloom. Instinct is something you polish.&rdquo;
-          </blockquote>
-          <p className="mt-5 text-xs font-mono tracking-[0.12em] uppercase text-[var(--text-muted)]">
-            Haikyuu!! · Editorial Philosophy
-          </p>
-        </ScrollReveal>
+        {/* Featured Editorial Quote with Layer 0 Accent Drift */}
+        <div className="relative mb-20 sm:mb-24">
+          <ScrollReveal
+            variant="scale-up"
+            className="relative overflow-hidden px-6 py-10 sm:px-12 sm:py-14 rounded-2xl surface-card text-center"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none flex items-center justify-center"
+            >
+              <DepthLayer offset={isCompact ? 8 : 26}>
+                <span className="story-watermark font-jp font-bold whitespace-nowrap text-[clamp(5.5rem,18vw,13rem)] leading-none tracking-[0.06em]">
+                  「飛べ」
+                </span>
+              </DepthLayer>
+            </div>
+
+            <div className="relative z-10">
+              <blockquote className="font-serif-accent text-2xl sm:text-4xl text-[var(--text-primary)] leading-[1.3] max-w-[28ch] mx-auto">
+                &ldquo;Talent is something you make bloom. Instinct is something you polish.&rdquo;
+              </blockquote>
+              <p className="mt-5 text-xs font-mono tracking-[0.12em] uppercase text-[var(--text-muted)]">
+                Haikyuu!! · Editorial Philosophy
+              </p>
+            </div>
+          </ScrollReveal>
+        </div>
 
         {/* Chapter 01 Spread */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-12 lg:gap-16 items-center mb-20 sm:mb-28">
-          <div>
+        <div className="relative grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-12 lg:gap-16 items-center mb-20 sm:mb-28">
+          {/* Layer 0 — Oversized Drifting Numeral (desktop/tablet only) */}
+          <div
+            aria-hidden="true"
+            className="hidden md:flex pointer-events-none absolute -top-10 -left-4 lg:-left-8 z-0 overflow-hidden select-none"
+          >
+            <DepthLayer offset={30}>
+              <span className="editorial-watermark font-display tabular-nums text-[clamp(7rem,13vw,11rem)] leading-none tracking-[-0.06em]">
+                01
+              </span>
+            </DepthLayer>
+          </div>
+
+          {/* Layer 3 — Editorial Copy (natural scroll speed for readability) */}
+          <div className="relative z-20">
             <ScrollReveal
               variant="eyebrow"
               className="font-mono text-xs text-[var(--accent-primary)] mb-3"
@@ -96,38 +128,67 @@ export default function Story() {
             </ScrollReveal>
           </div>
 
-          <ScrollReveal variant="clip-reveal" delay={0.08}>
-            <ParallaxElement offset={12}>
-              <div className="rounded-2xl overflow-hidden theme-border bg-[var(--bg-media)] aspect-[4/3] shadow-[var(--shadow-card)] group">
-                <DecodedImage
-                  src="/assets/aistudio/little_giant.webp"
-                  alt="Young Shoyo Hinata watching the Little Giant on television"
-                  className="w-full h-full object-cover object-[50%_20%] transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.03]"
-                />
+          {/* Layer 1 — Clipped Artwork Frame with MaskReveal + Subtle Opposing Parallax */}
+          <div className="relative z-10">
+            <DepthLayer offset={isCompact ? 0 : 16}>
+              <div className="relative rounded-2xl overflow-hidden theme-border bg-[var(--bg-media)] aspect-[4/3] shadow-[var(--shadow-card)] group">
+                <MaskReveal
+                  direction={isCompact ? 'up' : 'left'}
+                  delay={0.06}
+                  duration={0.68}
+                  settleScale={[1.045, 1]}
+                  once
+                  className="absolute inset-0 w-full h-full overflow-hidden"
+                >
+                  <DecodedImage
+                    src="/assets/aistudio/little_giant.webp"
+                    alt="Young Shoyo Hinata watching the Little Giant on television"
+                    className="w-full h-full object-cover object-[50%_20%] transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.03]"
+                  />
+                </MaskReveal>
               </div>
-            </ParallaxElement>
-          </ScrollReveal>
+            </DepthLayer>
+          </div>
         </div>
 
         {/* Chapter 02 Spread */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-12 lg:gap-16 items-center mb-20 sm:mb-28">
-          <ScrollReveal
-            variant="clip-reveal"
-            delay={0.08}
-            className="order-2 md:order-1"
+        <div className="relative grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-12 lg:gap-16 items-center mb-20 sm:mb-28">
+          {/* Layer 0 — Oversized Drifting Numeral (desktop/tablet only) */}
+          <div
+            aria-hidden="true"
+            className="hidden md:flex pointer-events-none absolute -top-10 -right-4 lg:-right-8 z-0 overflow-hidden select-none"
           >
-            <ParallaxElement offset={12}>
-              <div className="rounded-2xl overflow-hidden theme-border bg-[var(--bg-media)] aspect-[4/3] shadow-[var(--shadow-card)] group">
-                <DecodedImage
-                  src="/assets/aistudio/the_partnership.webp"
-                  alt="Shoyo Hinata and Tobio Kageyama standing across from each other at the net"
-                  className="w-full h-full object-cover object-[50%_38%] transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.03]"
-                />
-              </div>
-            </ParallaxElement>
-          </ScrollReveal>
+            <DepthLayer offset={-28}>
+              <span className="editorial-watermark font-display tabular-nums text-[clamp(7rem,13vw,11rem)] leading-none tracking-[-0.06em]">
+                02
+              </span>
+            </DepthLayer>
+          </div>
 
-          <div className="order-1 md:order-2">
+          {/* Layer 1 — Clipped Artwork Frame with Opposing Parallax */}
+          <div className="relative z-10 order-2 md:order-1">
+            <DepthLayer offset={isCompact ? 0 : -16}>
+              <div className="relative rounded-2xl overflow-hidden theme-border bg-[var(--bg-media)] aspect-[4/3] shadow-[var(--shadow-card)] group">
+                <MaskReveal
+                  direction={isCompact ? 'up' : 'right'}
+                  delay={0.06}
+                  duration={0.68}
+                  settleScale={[1.045, 1]}
+                  once
+                  className="absolute inset-0 w-full h-full overflow-hidden"
+                >
+                  <DecodedImage
+                    src="/assets/aistudio/the_partnership.webp"
+                    alt="Shoyo Hinata and Tobio Kageyama standing across from each other at the net"
+                    className="w-full h-full object-cover object-[50%_38%] transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.03]"
+                  />
+                </MaskReveal>
+              </div>
+            </DepthLayer>
+          </div>
+
+          {/* Layer 3 — Editorial Copy */}
+          <div className="relative z-20 order-1 md:order-2">
             <ScrollReveal
               variant="eyebrow"
               className="font-mono text-xs text-[var(--accent-primary)] mb-3"
@@ -191,15 +252,24 @@ export default function Story() {
             />
           </div>
 
-          <ScrollReveal variant="scale-up" delay={0.08}>
+          <DepthLayer offset={isCompact ? 0 : 14}>
             <div className="relative w-full aspect-[16/9] max-h-[640px] rounded-2xl overflow-hidden theme-border bg-[#0C0C0B] shadow-[var(--shadow-card)] flex items-center justify-center group">
-              <DecodedImage
-                src="/assets/aistudio/team.webp"
-                alt="Karasuno High Volleyball Club gathered beneath the Fly banner"
-                className="w-full h-full object-contain object-center transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.018]"
-              />
+              <MaskReveal
+                direction="up"
+                delay={0.08}
+                duration={0.72}
+                settleScale={[1.035, 1]}
+                once
+                className="absolute inset-0 w-full h-full overflow-hidden flex items-center justify-center"
+              >
+                <DecodedImage
+                  src="/assets/aistudio/team.webp"
+                  alt="Karasuno High Volleyball Club gathered beneath the Fly banner"
+                  className="w-full h-full object-contain object-center transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.018]"
+                />
+              </MaskReveal>
             </div>
-          </ScrollReveal>
+          </DepthLayer>
         </div>
       </div>
     </section>
