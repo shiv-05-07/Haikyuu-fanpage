@@ -1,29 +1,27 @@
 import type { Metadata, Viewport } from 'next';
-import {
-  Bricolage_Grotesque,
-  Fraunces,
-  JetBrains_Mono,
-} from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 
-const bricolageGrotesque = Bricolage_Grotesque({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
+const bricolageGrotesque = localFont({
+  src: './fonts/bricolage-grotesque-latin.woff2',
+  weight: '400 800',
+  style: 'normal',
   display: 'swap',
   variable: '--font-bricolage',
 });
 
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  weight: ['400', '500'],
-  style: ['italic'],
+const fraunces = localFont({
+  src: './fonts/fraunces-italic-latin.woff2',
+  weight: '400 500',
+  style: 'italic',
   display: 'swap',
   variable: '--font-fraunces',
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const jetbrainsMono = localFont({
+  src: './fonts/jetbrains-mono-latin.woff2',
+  weight: '400 600',
+  style: 'normal',
   display: 'swap',
   variable: '--font-jetbrains-mono',
 });
