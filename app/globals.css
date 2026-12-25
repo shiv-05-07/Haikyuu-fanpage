@@ -102,6 +102,10 @@
     --spine-track: rgba(18, 18, 16, 0.14);
     --spine-node-glow: 0 0 0 5px rgba(217, 78, 31, 0.16);
 
+    /* Stage 3: Gallery Sticky Depth-Stacking Tokens (Light Mode) */
+    --gallery-recess-scrim: rgba(18, 16, 12, 0.18);
+    --gallery-stack-shadow: 0 -10px 28px -18px rgba(18, 16, 12, 0.16), 0 18px 44px -20px rgba(18, 16, 12, 0.18);
+
     color-scheme: light;
   }
 
@@ -195,6 +199,10 @@
     --timeline-numeral-opacity: 0.068;
     --spine-track: rgba(244, 241, 234, 0.12);
     --spine-node-glow: 0 0 0 5px rgba(255, 110, 64, 0.18);
+
+    /* Stage 3: Gallery Sticky Depth-Stacking Tokens (Dark Mode) */
+    --gallery-recess-scrim: rgba(0, 0, 0, 0.36);
+    --gallery-stack-shadow: 0 -14px 32px -18px rgba(0, 0, 0, 0.65), 0 22px 52px -20px rgba(0, 0, 0, 0.78);
 
     color-scheme: dark;
   }
@@ -572,6 +580,63 @@
   box-shadow: var(--spine-node-glow);
 }
 
+/* Stage 3: Gallery Sticky Depth-Stacking Deck */
+.gallery-plate-sticky {
+  position: relative;
+}
+
+.gallery-plate-card {
+  box-shadow: var(--gallery-stack-shadow);
+  transform-origin: top center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.gallery-plate-scrim {
+  background-color: var(--gallery-recess-scrim);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.gallery-plate-height {
+  min-height: 0;
+}
+
+.gallery-plate-media {
+  max-height: min(46dvh, 380px);
+}
+
+@media (min-width: 768px) and (min-height: 701px) {
+  .gallery-plate-sticky {
+    position: sticky;
+    top: calc(var(--gallery-stack-top, 116px) + var(--plate-index, 0) * var(--gallery-stack-step, 8px));
+  }
+
+  .gallery-plate-height {
+    height: calc(100dvh - var(--gallery-stack-top, 116px) - 56px);
+    min-height: 400px;
+    max-height: 560px;
+  }
+
+  .gallery-plate-media {
+    max-height: 100%;
+    height: 100%;
+  }
+
+  .gallery-plate-card {
+    will-change: transform;
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 701px) {
+  .gallery-plate-height {
+    height: calc(100dvh - var(--gallery-stack-top, 88px) - 96px);
+    min-height: 460px;
+    max-height: 600px;
+  }
+}
+
 /* Subtle Manga Texture (lightweight gradient) */
 .bg-speed-lines {
   background: repeating-linear-gradient(
@@ -666,8 +731,16 @@
     will-change: auto !important;
   }
   .depth-layer,
-  .rivalry-watermark {
+  .rivalry-watermark,
+  .gallery-plate-card,
+  .gallery-plate-scrim {
     will-change: auto !important;
+  }
+  .gallery-plate-card {
+    transform: none !important;
+  }
+  .gallery-plate-scrim {
+    opacity: 0 !important;
   }
   @media (hover: hover) and (pointer: fine) {
     .rivalry-poster:hover {
