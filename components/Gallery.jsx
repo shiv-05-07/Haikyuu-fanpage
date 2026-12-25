@@ -6,6 +6,7 @@ import {
   useRef,
   useEffect,
   useCallback,
+  useId,
   useSyncExternalStore,
   memo,
 } from 'react';
@@ -36,6 +37,102 @@ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const subscribeNoop = () => () => {};
 const getClientTrue = () => true;
 const getServerFalse = () => false;
+
+const MOBILE_MQ = '(max-width: 767px)';
+const subscribeMobileMq = (callback) => {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  const mq = window.matchMedia(MOBILE_MQ);
+  if (mq.addEventListener) {
+    mq.addEventListener('change', callback);
+    return () => mq.removeEventListener('change', callback);
+  }
+  mq.addListener(callback);
+  return () => mq.removeListener(callback);
+};
+const getMobileSnapshot = () => {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia(MOBILE_MQ).matches;
+};
+const getMobileServerSnapshot = () => false;
+
+function useIsMobileViewport() {
+  return useSyncExternalStore(
+    subscribeMobileMq,
+    getMobileSnapshot,
+    getMobileServerSnapshot
+  );
+}
+
+function useTypewriter(text, { startDelay = 880, disabled = false } = {}) {
+  const [typedCount, setTypedCount] = useState(() =>
+    disabled ? text.length : 0
+  );
+  const [showCaret, setShowCaret] = useState(() => !disabled);
+  const timersRef = useRef({ step: null, caret: null });
+
+  const clearTimers = useCallback(() => {
+    if (timersRef.current.step !== null) {
+      window.clearTimeout(timersRef.current.step);
+      timersRef.current.step = null;
+    }
+    if (timersRef.current.caret !== null) {
+      window.clearTimeout(timersRef.current.caret);
+      timersRef.current.caret = null;
+    }
+  }, []);
+
+  const instantFinish = useCallback(() => {
+    clearTimers();
+    setTypedCount(text.length);
+    setShowCaret(false);
+  }, [clearTimers, text.length]);
+
+  useEffect(() => {
+    if (disabled) {
+      clearTimers();
+      return undefined;
+    }
+
+    const totalLen = text.length;
+    if (totalLen === 0) return undefined;
+
+    // Clamp per-char cadence to 12–26ms targeting ~1.3s–2.0s total duration
+    const charDelay = Math.min(
+      26,
+      Math.max(12, Math.round(1600 / Math.max(1, totalLen)))
+    );
+
+    let index = 0;
+    const tick = () => {
+      index += 1;
+      setTypedCount(index);
+      if (index < totalLen) {
+        timersRef.current.step = window.setTimeout(tick, charDelay);
+      } else {
+        timersRef.current.step = null;
+        timersRef.current.caret = window.setTimeout(() => {
+          setShowCaret(false);
+          timersRef.current.caret = null;
+        }, 400);
+      }
+    };
+
+    timersRef.current.step = window.setTimeout(tick, startDelay);
+
+    return clearTimers;
+  }, [text, startDelay, disabled, clearTimers]);
+
+  const effectiveTyped = disabled ? text : text.slice(0, typedCount);
+  const isComplete = disabled || typedCount >= text.length;
+  const effectiveCaret = !disabled && showCaret;
+
+  return {
+    typedText: effectiveTyped,
+    isComplete,
+    showCaret: effectiveCaret,
+    instantFinish,
+  };
+}
 
 const PrintedArtworkFrame = memo(function PrintedArtworkFrame({
   item,
@@ -147,7 +244,7 @@ function SheetEditorialBlock({
             delay: !prefersReducedMotion && show ? 0.06 : 0,
             ease: PRINT_EASE,
           }}
-          className="font-display text-2xl sm:text-3xl lg:text-[2.4rem] leading-[1.02] text-[var(--text-primary)] lg:mt-5 mb-2 lg:mb-3 text-balance"
+          className="font-display text-xl sm:text-3xl lg:text-[2.4rem] leading-[1.04] text-[var(--text-primary)] lg:mt-5 mb-1.5 sm:mb-2 lg:mb-3 text-balance"
         >
           {item.title}
         </motion.h3>
@@ -161,11 +258,11 @@ function SheetEditorialBlock({
             ease: PRINT_EASE,
           }}
         >
-          <p className="text-[var(--text-secondary)] text-[13px] sm:text-sm lg:text-[15px] leading-[1.62] max-w-[44ch]">
+          <p className="text-[var(--text-secondary)] text-[12.5px] sm:text-sm lg:text-[15px] leading-[1.5] sm:leading-[1.62] max-w-[44ch]">
             {item.description}
           </p>
 
-          <div className="mt-3 sm:mt-4 lg:mt-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="mt-2.5 sm:mt-4 lg:mt-6 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={(e) => onInspect(item, e.currentTarget)}
@@ -238,16 +335,16 @@ function MemorySheet({
           zIndex: 10 + index,
           '--plate-index': index,
         }}
-        className="gallery-plate-sticky w-full mb-8 sm:mb-10 md:mb-16 lg:mb-24 last:mb-0"
+        className="gallery-plate-sticky w-full mb-12 sm:mb-14 md:mb-16 lg:mb-24 last:mb-0"
       >
         <article
           ref={setCardRef}
           id={`memory-plate-${item.id}`}
           data-memory-index={index}
           aria-labelledby={`memory-title-${item.id}`}
-          className="gallery-plate-card gallery-plate-height relative w-full surface-card rounded-2xl overflow-hidden flex flex-col"
+          className="gallery-plate-card gallery-plate-height relative w-full surface-card bg-[var(--bg-card)] rounded-2xl overflow-hidden flex flex-col"
         >
-          {/* Theme-aware GPU recession scrim (animated via opacity only as next plate covers this one) */}
+          {/* Theme-aware GPU recession scrim (desktop depth stack only; stays 0 on mobile) */}
           <div
             ref={(node) => registerScrimNode(index, node)}
             aria-hidden="true"
@@ -269,13 +366,13 @@ function MemorySheet({
             className="relative z-10 h-[2px] w-full shrink-0 bg-gradient-to-r from-[var(--accent-primary)] via-[var(--accent-primary)]/45 to-transparent"
           />
 
-          <div className="relative z-10 flex-1 min-h-0 p-4 sm:p-6 lg:p-8 xl:p-10 flex flex-col">
-            <div className="lg:hidden shrink-0 mb-3">
+          <div className="relative z-10 flex-1 min-h-0 p-3.5 sm:p-6 lg:p-8 xl:p-10 flex flex-col">
+            <div className="lg:hidden shrink-0 mb-2 sm:mb-3">
               <SheetMetadataStrip item={item} />
             </div>
 
             {(layoutMode === 0 || layoutMode === 3) && (
-              <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3.5 sm:gap-5 lg:gap-10">
+              <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-2.5 sm:gap-5 lg:gap-10">
                 <div className="flex-1 min-h-0 lg:col-span-7 flex items-center justify-center">
                   <PrintedArtworkFrame
                     item={item}
@@ -298,7 +395,7 @@ function MemorySheet({
             )}
 
             {(layoutMode === 1 || layoutMode === 5) && (
-              <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3.5 sm:gap-5 lg:gap-10">
+              <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-2.5 sm:gap-5 lg:gap-10">
                 <div className="order-2 lg:order-1 shrink-0 lg:shrink lg:h-full lg:col-span-5 flex flex-col lg:justify-between">
                   <SheetEditorialBlock
                     item={item}
@@ -322,7 +419,7 @@ function MemorySheet({
             )}
 
             {(layoutMode === 2 || layoutMode === 4) && (
-              <div className="flex-1 min-h-0 flex flex-col gap-3 sm:gap-4 lg:gap-5">
+              <div className="flex-1 min-h-0 flex flex-col gap-2.5 sm:gap-4 lg:gap-5">
                 {layoutMode === 4 && (
                   <div className="hidden lg:block shrink-0">
                     <SheetMetadataStrip item={item} />
@@ -339,7 +436,7 @@ function MemorySheet({
                   />
                 </div>
 
-                <div className="shrink-0 pt-2.5 sm:pt-3.5 theme-border-t grid grid-cols-1 lg:grid-cols-12 gap-2.5 sm:gap-4 lg:gap-8 items-end">
+                <div className="shrink-0 pt-2 sm:pt-3.5 theme-border-t grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-4 lg:gap-8 items-end">
                   <div className="lg:col-span-6">
                     {layoutMode === 2 && (
                       <div className="hidden lg:flex items-center gap-2 text-xs font-medium mb-1.5">
@@ -368,14 +465,14 @@ function MemorySheet({
                     )}
                     <h3
                       id={`memory-title-${item.id}`}
-                      className="font-display text-2xl sm:text-3xl lg:text-[2.25rem] leading-[1.02] text-[var(--text-primary)] text-balance"
+                      className="font-display text-xl sm:text-3xl lg:text-[2.25rem] leading-[1.04] text-[var(--text-primary)] text-balance"
                     >
                       {item.title}
                     </h3>
                   </div>
 
-                  <div className="lg:col-span-6 flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-center lg:items-start xl:items-center justify-between gap-3">
-                    <p className="text-[var(--text-secondary)] text-[13px] sm:text-sm leading-[1.6] max-w-[40ch]">
+                  <div className="lg:col-span-6 flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-center lg:items-start xl:items-center justify-between gap-2 sm:gap-3">
+                    <p className="text-[var(--text-secondary)] text-[12.5px] sm:text-sm leading-[1.5] sm:leading-[1.6] max-w-[40ch]">
                       {item.description}
                     </p>
                     <button
@@ -400,6 +497,256 @@ function MemorySheet({
   );
 }
 
+function LightboxStage({
+  item,
+  index,
+  totalItems,
+  prefersReducedMotion,
+  isMobile,
+  onPrev,
+  onNext,
+  onClose,
+}) {
+  const rawId = useId();
+  const maskId = `ko-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const [koDone, setKoDone] = useState(prefersReducedMotion);
+  const touchStartXRef = useRef(null);
+  const touchStartYRef = useRef(null);
+
+  const { typedText, isComplete, showCaret, instantFinish } = useTypewriter(
+    item.description,
+    {
+      startDelay: 880,
+      disabled: prefersReducedMotion,
+    }
+  );
+
+  // Safety fallback so knockout overlay always unmounts cleanly even if tab is backgrounded
+  useEffect(() => {
+    if (prefersReducedMotion || koDone) return undefined;
+    const timer = window.setTimeout(() => {
+      setKoDone(true);
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [prefersReducedMotion, koDone]);
+
+  const showKnockout = !prefersReducedMotion && !koDone;
+
+  return (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className="relative w-full max-w-5xl max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col md:flex-row items-stretch justify-center"
+    >
+      {/* Beat 1 + Print Artwork Frame (sits above card slide-out at z-20) */}
+      <div className="relative flex-1 min-w-0 min-h-0 flex items-center justify-center">
+        {/* Ambient radial glow blooming behind print frame and card */}
+        {!prefersReducedMotion && (
+          <div
+            aria-hidden="true"
+            className="print-lightbox-glow absolute -inset-5 sm:-inset-8 z-0 rounded-3xl pointer-events-none"
+          />
+        )}
+
+        <div
+          onTouchStart={(e) => {
+            if (!e.touches?.length) return;
+            touchStartXRef.current = e.touches[0].clientX;
+            touchStartYRef.current = e.touches[0].clientY;
+          }}
+          onTouchEnd={(e) => {
+            if (
+              touchStartXRef.current === null ||
+              touchStartYRef.current === null ||
+              !e.changedTouches?.length
+            ) {
+              return;
+            }
+            const dx = e.changedTouches[0].clientX - touchStartXRef.current;
+            const dy = e.changedTouches[0].clientY - touchStartYRef.current;
+            touchStartXRef.current = null;
+            touchStartYRef.current = null;
+            if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+              if (dx < 0) onNext();
+              else onPrev();
+            }
+          }}
+          className="relative z-20 w-full h-full min-h-[220px] max-h-[54dvh] md:max-h-[78dvh] bg-[var(--gallery-lightbox-frame)] theme-border rounded-t-2xl md:rounded-l-2xl md:rounded-tr-none overflow-hidden shadow-[0_24px_64px_rgba(0,0,0,0.42)] flex items-center justify-center p-2 sm:p-5"
+        >
+          {/* Beat 1: Subtle scale settle (1.12 -> 1.0) */}
+          <motion.div
+            initial={prefersReducedMotion ? false : { scale: 1.12 }}
+            animate={{ scale: 1 }}
+            transition={{
+              duration: prefersReducedMotion ? 0 : 0.72,
+              ease: PRINT_EASE,
+            }}
+            className="w-full h-full flex items-center justify-center"
+          >
+            <DecodedImage
+              src={item.image}
+              alt={`${item.title} — ${item.category}`}
+              width={item.width}
+              height={item.height}
+              className="max-w-full max-h-[50dvh] md:max-h-[72dvh] w-auto h-auto object-contain object-center select-none"
+            />
+          </motion.div>
+
+          {/* Beat 1: Inline SVG Text Knockout mask zooming from the dead-center stem of "I" */}
+          {showKnockout && (
+            <div
+              aria-hidden="true"
+              onAnimationEnd={(e) => {
+                if (e.target === e.currentTarget) setKoDone(true);
+              }}
+              className="ko-overlay absolute inset-0 z-30 pointer-events-none"
+            >
+              <svg
+                viewBox="0 0 1000 700"
+                preserveAspectRatio="xMidYMid slice"
+                className="w-full h-full block"
+              >
+                <defs>
+                  <mask id={maskId}>
+                    <rect x="0" y="0" width="1000" height="700" fill="#ffffff" />
+                    <g className="ko-mask-group">
+                      <text
+                        x="500"
+                        y="350"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fill="#000000"
+                        fontFamily="var(--font-display)"
+                        fontWeight="800"
+                        fontSize="240"
+                        letterSpacing="0.01em"
+                      >
+                        PRINT
+                      </text>
+                    </g>
+                  </mask>
+                </defs>
+                <rect
+                  x="0"
+                  y="0"
+                  width="1000"
+                  height="700"
+                  fill="var(--gallery-ko-surface)"
+                  mask={`url(#${maskId})`}
+                />
+              </svg>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Beat 2: Archival info panel emerges cleanly from behind the print frame (z-10) */}
+      <div className="relative z-10 overflow-hidden shrink-0 md:w-[330px] lg:w-[370px] flex -mt-px md:mt-0 md:-ml-px rounded-b-2xl md:rounded-bl-none md:rounded-r-2xl">
+        <motion.div
+          initial={
+            prefersReducedMotion
+              ? false
+              : isMobile
+              ? { y: -44, opacity: 0 }
+              : { x: '-100%', opacity: 0 }
+          }
+          animate={{ x: 0, y: 0, opacity: 1 }}
+          transition={{
+            duration: prefersReducedMotion ? 0 : 0.48,
+            delay: prefersReducedMotion ? 0 : 0.46,
+            ease: PRINT_EASE,
+          }}
+          className="w-full bg-[var(--gallery-lightbox-panel)] theme-border rounded-b-2xl md:rounded-bl-none md:rounded-r-2xl shadow-[0_24px_64px_rgba(0,0,0,0.3)] p-4 sm:p-6 flex flex-col justify-between gap-4 modal-scroll-region overflow-y-auto max-h-[38dvh] md:max-h-[78dvh]"
+        >
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 theme-border-b">
+              <div className="flex items-center gap-2 text-xs font-medium">
+                <span className="font-mono text-[var(--accent-primary)] tabular-nums">
+                  {item.refNumber}
+                </span>
+                <span aria-hidden="true" className="text-[var(--text-muted)]">
+                  ·
+                </span>
+                <span className="text-[var(--text-primary)]">
+                  {item.category}
+                </span>
+              </div>
+              <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                {String(index + 1).padStart(2, '0')} /{' '}
+                {String(totalItems).padStart(2, '0')}
+              </span>
+            </div>
+
+            <h3
+              id="lightbox-title"
+              className="font-display text-2xl sm:text-3xl text-[var(--text-primary)] leading-[1.05] text-balance mb-2.5 sm:mb-3"
+            >
+              {item.title}
+            </h3>
+
+            {/* Beat 3: Zero-shift typewriter description reveal with tap-to-complete */}
+            <div
+              onClick={!isComplete ? instantFinish : undefined}
+              title={!isComplete ? 'Tap or click to reveal full note' : undefined}
+              className={`relative text-[var(--text-secondary)] text-xs sm:text-sm leading-[1.62] ${
+                !isComplete ? 'cursor-pointer select-text' : ''
+              }`}
+            >
+              <span className="sr-only">{item.description}</span>
+              <span aria-hidden="true" className="invisible block">
+                {item.description}
+              </span>
+              <span aria-hidden="true" className="absolute inset-0 block">
+                {typedText}
+                {showCaret && (
+                  <span
+                    aria-hidden="true"
+                    className="typewriter-caret inline-block w-[2px] h-[0.98em] ml-[2px] -mb-[0.12em] bg-[var(--accent-primary)] align-baseline"
+                  />
+                )}
+              </span>
+            </div>
+
+            <div className="mt-4 pt-3 theme-border-t flex items-center gap-2 text-[11px] font-mono text-[var(--text-muted)]">
+              <span>{item.archiveCode}</span>
+              <span aria-hidden="true">·</span>
+              <span>Karasuno Archive</span>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-1 shrink-0">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onPrev}
+                aria-label="Previous print"
+                className="w-11 h-11 rounded-full flex items-center justify-center theme-control hover:text-[var(--accent-primary)] active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onNext}
+                aria-label="Next print"
+                className="w-11 h-11 rounded-full flex items-center justify-center theme-control hover:text-[var(--accent-primary)] active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 h-11 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] active:scale-95 text-[var(--accent-on-primary)] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+            >
+              Close
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    </div>
+  );
+}
+
 export default function Gallery() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [activeImage, setActiveImage] = useState(null);
@@ -410,6 +757,7 @@ export default function Gallery() {
   );
 
   const prefersReducedMotion = usePrefersReducedMotion();
+  const isMobileViewport = useIsMobileViewport();
   const sectionRef = useRef(null);
   const stackRef = useRef(null);
   const slotNodesRef = useRef([]);
@@ -417,8 +765,6 @@ export default function Gallery() {
   const scrimNodesRef = useRef([]);
   const closeButtonRef = useRef(null);
   const lastTriggerRef = useRef(null);
-  const touchStartXRef = useRef(null);
-  const touchStartYRef = useRef(null);
 
   const totalItems = GALLERY_ITEMS.length;
 
@@ -438,7 +784,9 @@ export default function Gallery() {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const isDesktop = vw >= 1024;
-    const isStickyMode = vw >= 768 && vh > 700;
+    const isDepthStackMode = vw >= 768 && vh > 700;
+    const isMobileStickyMode = vw < 768 && vh > 520;
+    const isAnyStickyMode = isDepthStackMode || isMobileStickyMode;
 
     const rootStyles = getComputedStyle(document.documentElement);
     const navHeight =
@@ -448,10 +796,20 @@ export default function Gallery() {
     const mobileBarHeight = 40;
     const baseStackTop = isDesktop
       ? navHeight + 20
+      : isMobileStickyMode
+      ? navHeight + 46
       : navHeight + mobileBarHeight + 12;
-    const step = isStickyMode ? (isDesktop ? 14 : 8) : 0;
+    const step = isDepthStackMode ? (isDesktop ? 14 : 8) : 0;
 
-    return { isDesktop, isStickyMode, navHeight, baseStackTop, step };
+    return {
+      isDesktop,
+      isDepthStackMode,
+      isMobileStickyMode,
+      isAnyStickyMode,
+      navHeight,
+      baseStackTop,
+      step,
+    };
   }, []);
 
   // Single rAF-throttled scroll & resize coordinator:
@@ -471,7 +829,8 @@ export default function Gallery() {
     };
 
     const updateStack = () => {
-      const { isStickyMode, baseStackTop, step } = readStackConfig();
+      const { isDepthStackMode, isAnyStickyMode, baseStackTop, step } =
+        readStackConfig();
       const slots = slotNodesRef.current;
 
       // Determine active plate from non-sticky flow anchors
@@ -480,15 +839,18 @@ export default function Gallery() {
         const slot = slots[i];
         if (!slot) continue;
         const rect = slot.getBoundingClientRect();
-        const pinTop = isStickyMode ? baseStackTop + i * step : baseStackTop;
-        const threshold = isStickyMode ? pinTop + 140 : window.innerHeight * 0.42;
+        const pinTop = isDepthStackMode ? baseStackTop + i * step : baseStackTop;
+        const threshold = isAnyStickyMode
+          ? pinTop + 140
+          : window.innerHeight * 0.42;
         if (rect.top <= threshold) {
           nextActive = i;
         }
       }
       setActiveIndex((prev) => (prev !== nextActive ? nextActive : prev));
 
-      if (!isStickyMode || prefersReducedMotion) {
+      // Mobile full-cover sticky stack & reduced motion stay at strict scale(1) with zero scrim
+      if (!isDepthStackMode || prefersReducedMotion) {
         resetRecession();
         return;
       }
@@ -572,8 +934,8 @@ export default function Gallery() {
       const slot = slotNodesRef.current[idx];
       if (!slot) return;
 
-      const { isStickyMode, baseStackTop, step } = readStackConfig();
-      const targetPinTop = isStickyMode
+      const { isDepthStackMode, baseStackTop, step } = readStackConfig();
+      const targetPinTop = isDepthStackMode
         ? baseStackTop + idx * step
         : baseStackTop;
       const slotTopInDoc = slot.getBoundingClientRect().top + window.scrollY;
@@ -605,8 +967,10 @@ export default function Gallery() {
     });
   }, []);
 
+  const isLightboxOpen = Boolean(activeImage);
+
   useEffect(() => {
-    if (!activeImage) return undefined;
+    if (!isLightboxOpen) return undefined;
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -615,28 +979,47 @@ export default function Gallery() {
       closeButtonRef.current?.focus();
     });
 
+    return () => {
+      cancelAnimationFrame(focusFrame);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isLightboxOpen]);
+
+  const showPrevPrint = useCallback(() => {
+    setActiveImage((curr) => {
+      if (!curr) return curr;
+      const currIdx = GALLERY_ITEMS.findIndex((i) => i.id === curr.id);
+      return GALLERY_ITEMS[(currIdx - 1 + totalItems) % totalItems];
+    });
+  }, [totalItems]);
+
+  const showNextPrint = useCallback(() => {
+    setActiveImage((curr) => {
+      if (!curr) return curr;
+      const currIdx = GALLERY_ITEMS.findIndex((i) => i.id === curr.id);
+      return GALLERY_ITEMS[(currIdx + 1) % totalItems];
+    });
+  }, [totalItems]);
+
+  useEffect(() => {
+    if (!isLightboxOpen) return undefined;
+
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         closeViewer();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        const currIdx = GALLERY_ITEMS.findIndex((i) => i.id === activeImage.id);
-        setActiveImage(GALLERY_ITEMS[(currIdx + 1) % totalItems]);
+        showNextPrint();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        const currIdx = GALLERY_ITEMS.findIndex((i) => i.id === activeImage.id);
-        setActiveImage(GALLERY_ITEMS[(currIdx - 1 + totalItems) % totalItems]);
+        showPrevPrint();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      cancelAnimationFrame(focusFrame);
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [activeImage, totalItems, closeViewer]);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isLightboxOpen, closeViewer, showNextPrint, showPrevPrint]);
 
   const activeViewerIdx = activeImage
     ? GALLERY_ITEMS.findIndex((i) => i.id === activeImage.id)
@@ -649,138 +1032,37 @@ export default function Gallery() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="lightbox-title"
-          initial={prefersReducedMotion ? false : { opacity: 0 }}
+          initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+          transition={{ duration: prefersReducedMotion ? 0.15 : 0.22 }}
           onClick={closeViewer}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-black/92 backdrop-blur-md"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-[var(--gallery-lightbox-bg)]/95 backdrop-blur-md"
         >
-          <motion.div
-            initial={
-              prefersReducedMotion
-                ? false
-                : { opacity: 0, scale: 0.97, y: 10 }
-            }
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 10 }}
-            transition={{
-              duration: prefersReducedMotion ? 0 : 0.22,
-              ease: PRINT_EASE,
+          <button
+            ref={closeButtonRef}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              closeViewer();
             }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-4xl modal-viewport-panel bg-[#121210] border border-white/12 rounded-2xl overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.88)] flex flex-col"
+            aria-label="Close fullscreen print view"
+            className="fixed top-3 right-3 sm:top-5 sm:right-5 z-40 w-11 h-11 rounded-full flex items-center justify-center theme-control hover:bg-[var(--accent-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-on-primary)] active:scale-95 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
           >
-            <button
-              ref={closeButtonRef}
-              type="button"
-              onClick={closeViewer}
-              aria-label="Close fullscreen print view"
-              className="absolute top-3 right-3 z-30 w-11 h-11 rounded-full flex items-center justify-center bg-black/75 text-white border border-white/15 hover:bg-[var(--accent-primary)] hover:border-[var(--accent-primary)] active:scale-95 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <X className="w-5 h-5" />
+          </button>
 
-            <div
-              onTouchStart={(e) => {
-                if (!e.touches?.length) return;
-                touchStartXRef.current = e.touches[0].clientX;
-                touchStartYRef.current = e.touches[0].clientY;
-              }}
-              onTouchEnd={(e) => {
-                if (
-                  touchStartXRef.current === null ||
-                  touchStartYRef.current === null ||
-                  !e.changedTouches?.length
-                ) {
-                  return;
-                }
-                const dx =
-                  e.changedTouches[0].clientX - touchStartXRef.current;
-                const dy =
-                  e.changedTouches[0].clientY - touchStartYRef.current;
-                touchStartXRef.current = null;
-                touchStartYRef.current = null;
-                if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
-                  const nextIdx =
-                    dx < 0
-                      ? (activeViewerIdx + 1) % totalItems
-                      : (activeViewerIdx - 1 + totalItems) % totalItems;
-                  setActiveImage(GALLERY_ITEMS[nextIdx]);
-                }
-              }}
-              className="relative w-full flex-1 min-h-0 bg-[#080807] flex items-center justify-center p-2 sm:p-5 overflow-hidden"
-            >
-              <DecodedImage
-                src={activeImage.image}
-                alt={`${activeImage.title} — ${activeImage.category}`}
-                width={activeImage.width}
-                height={activeImage.height}
-                className="max-w-full max-h-[65dvh] sm:max-h-[70dvh] w-auto h-auto object-contain object-center select-none"
-              />
-            </div>
-
-            <div className="px-4 py-3.5 sm:px-6 sm:py-4 bg-[#161614] border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-xs mb-1">
-                  <span className="font-mono text-[#FF8861] tabular-nums">
-                    {activeImage.refNumber}
-                  </span>
-                  <span aria-hidden="true" className="text-neutral-500">
-                    ·
-                  </span>
-                  <span className="text-neutral-300">
-                    {activeImage.category}
-                  </span>
-                </div>
-                <h3
-                  id="lightbox-title"
-                  className="font-display text-2xl sm:text-3xl text-[#F4F1EA] leading-tight"
-                >
-                  {activeImage.title}
-                </h3>
-                <p className="text-neutral-300 text-xs sm:text-sm mt-1 max-w-[60ch]">
-                  {activeImage.description}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActiveImage(
-                      GALLERY_ITEMS[
-                        (activeViewerIdx - 1 + totalItems) % totalItems
-                      ]
-                    )
-                  }
-                  aria-label="Previous print"
-                  className="w-11 h-11 rounded-full flex items-center justify-center border border-white/15 text-[#F4F1EA] hover:border-[#FF8861] hover:text-[#FF8861] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8861]"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setActiveImage(
-                      GALLERY_ITEMS[(activeViewerIdx + 1) % totalItems]
-                    )
-                  }
-                  aria-label="Next print"
-                  className="w-11 h-11 rounded-full flex items-center justify-center border border-white/15 text-[#F4F1EA] hover:border-[#FF8861] hover:text-[#FF8861] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8861]"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={closeViewer}
-                  className="px-5 h-11 rounded-full bg-[#FF6E40] hover:bg-[#FF8861] active:scale-95 text-[#0B0B0A] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8861]"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </motion.div>
+          <LightboxStage
+            key={activeImage.id}
+            item={activeImage}
+            index={activeViewerIdx}
+            totalItems={totalItems}
+            prefersReducedMotion={prefersReducedMotion}
+            isMobile={isMobileViewport}
+            onPrev={showPrevPrint}
+            onNext={showNextPrint}
+            onClose={closeViewer}
+          />
         </motion.div>
       )}
     </AnimatePresence>
@@ -790,7 +1072,7 @@ export default function Gallery() {
     <section
       ref={sectionRef}
       id="gallery"
-      className="[--gallery-stack-top:calc(var(--nav-height,64px)+52px)] [--gallery-stack-step:8px] lg:[--gallery-stack-top:calc(var(--nav-height,68px)+20px)] lg:[--gallery-stack-step:14px] pt-20 sm:pt-28 pb-16 sm:pb-24 px-4 sm:px-6 lg:px-8 paper-canvas-alt relative theme-border-b overflow-x-clip"
+      className="[--gallery-mobile-stack-top:calc(var(--nav-height,60px)+46px)] [--gallery-stack-top:calc(var(--nav-height,64px)+52px)] [--gallery-stack-step:8px] lg:[--gallery-stack-top:calc(var(--nav-height,68px)+20px)] lg:[--gallery-stack-step:14px] pt-20 sm:pt-28 pb-16 sm:pb-24 px-4 sm:px-6 lg:px-8 paper-canvas-alt relative theme-border-b overflow-x-clip"
     >
       <div className="max-w-7xl mx-auto relative z-10">
         {/* Section Header */}

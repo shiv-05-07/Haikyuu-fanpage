@@ -105,6 +105,12 @@
     /* Stage 3: Gallery Sticky Depth-Stacking Tokens (Light Mode) */
     --gallery-recess-scrim: rgba(18, 16, 12, 0.18);
     --gallery-stack-shadow: 0 -10px 28px -18px rgba(18, 16, 12, 0.16), 0 18px 44px -20px rgba(18, 16, 12, 0.18);
+    --gallery-mobile-edge-shadow: 0 -12px 30px -16px rgba(18, 16, 12, 0.22);
+    --gallery-ko-surface: #FAF8F3;
+    --gallery-lightbox-bg: #FAF8F3;
+    --gallery-lightbox-panel: #F2EEE5;
+    --gallery-lightbox-frame: #E9E3D7;
+    --gallery-lightbox-glow: radial-gradient(circle at center, rgba(217, 78, 31, 0.26) 0%, rgba(235, 134, 52, 0.12) 42%, transparent 72%);
 
     color-scheme: light;
   }
@@ -203,6 +209,12 @@
     /* Stage 3: Gallery Sticky Depth-Stacking Tokens (Dark Mode) */
     --gallery-recess-scrim: rgba(0, 0, 0, 0.36);
     --gallery-stack-shadow: 0 -14px 32px -18px rgba(0, 0, 0, 0.65), 0 22px 52px -20px rgba(0, 0, 0, 0.78);
+    --gallery-mobile-edge-shadow: 0 -14px 36px -14px rgba(0, 0, 0, 0.82);
+    --gallery-ko-surface: #141412;
+    --gallery-lightbox-bg: #0D0D0B;
+    --gallery-lightbox-panel: #161613;
+    --gallery-lightbox-frame: #080807;
+    --gallery-lightbox-glow: radial-gradient(circle at center, rgba(255, 110, 64, 0.34) 0%, rgba(255, 156, 78, 0.15) 40%, transparent 72%);
 
     color-scheme: dark;
   }
@@ -580,13 +592,15 @@
   box-shadow: var(--spine-node-glow);
 }
 
-/* Stage 3: Gallery Sticky Depth-Stacking Deck */
+/* Stage 3 & 3.5: Gallery Sticky Depth-Stacking Deck (Desktop) + Full-Cover Sticky Stack (Mobile) */
 .gallery-plate-sticky {
-  position: relative;
+  position: sticky;
+  top: var(--gallery-mobile-stack-top, calc(var(--nav-height, 60px) + 46px));
 }
 
 .gallery-plate-card {
-  box-shadow: var(--gallery-stack-shadow);
+  background-color: var(--bg-card);
+  box-shadow: var(--gallery-mobile-edge-shadow);
   transform-origin: top center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -600,11 +614,52 @@
 }
 
 .gallery-plate-height {
-  min-height: 0;
+  height: calc(100svh - var(--gallery-mobile-stack-top, calc(var(--nav-height, 60px) + 46px)) - 12px);
+  min-height: 410px;
+  max-height: 680px;
 }
 
 .gallery-plate-media {
-  max-height: min(46dvh, 380px);
+  max-height: 100%;
+  height: 100%;
+}
+
+/* Short-height desktop/tablet landscape fallback keeps cards readable without clipping CTAs */
+@media (min-width: 768px) and (max-height: 700px) {
+  .gallery-plate-sticky {
+    position: relative;
+    top: auto;
+  }
+
+  .gallery-plate-height {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .gallery-plate-media {
+    height: auto;
+    max-height: min(46dvh, 360px);
+  }
+}
+
+/* Very short mobile viewport safety */
+@media (max-width: 767px) and (max-height: 520px) {
+  .gallery-plate-sticky {
+    position: relative;
+    top: auto;
+  }
+
+  .gallery-plate-height {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .gallery-plate-media {
+    height: auto;
+    max-height: 44dvh;
+  }
 }
 
 @media (min-width: 768px) and (min-height: 701px) {
@@ -625,6 +680,7 @@
   }
 
   .gallery-plate-card {
+    box-shadow: var(--gallery-stack-shadow);
     will-change: transform;
   }
 }
@@ -635,6 +691,76 @@
     min-height: 460px;
     max-height: 600px;
   }
+}
+
+/* Stage 3.5: Inspect Print 3-Beat Choreography */
+@keyframes knockoutZoomText {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(34);
+  }
+}
+
+@keyframes knockoutFadeOverlay {
+  0% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes printGlowBloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+}
+
+@keyframes typewriterCaretBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.ko-mask-group {
+  transform-box: view-box;
+  transform-origin: 500px 350px;
+  animation: knockoutZoomText 720ms cubic-bezier(0.76, 0, 0.24, 1) forwards;
+  will-change: transform;
+}
+
+.ko-overlay {
+  animation: knockoutFadeOverlay 720ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: opacity;
+}
+
+.print-lightbox-glow {
+  background: var(--gallery-lightbox-glow);
+  animation: printGlowBloom 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.typewriter-caret {
+  animation: typewriterCaretBlink 760ms steps(1, end) infinite;
 }
 
 /* Subtle Manga Texture (lightweight gradient) */
@@ -733,8 +859,17 @@
   .depth-layer,
   .rivalry-watermark,
   .gallery-plate-card,
-  .gallery-plate-scrim {
+  .gallery-plate-scrim,
+  .ko-mask-group,
+  .ko-overlay,
+  .print-lightbox-glow {
     will-change: auto !important;
+  }
+  .ko-mask-group,
+  .ko-overlay,
+  .print-lightbox-glow,
+  .typewriter-caret {
+    animation: none !important;
   }
   .gallery-plate-card {
     transform: none !important;
