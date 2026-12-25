@@ -1,6 +1,7 @@
 'use client';
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { getRetainedImage } from '@/lib/imagePreloader';
 
 import './InfiniteMenu.css';
 
@@ -242,44 +243,17 @@ const InfiniteMenu = forwardRef(({
       return undefined;
     }
 
-    const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
-    const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
-    const program = gl.createProgram();
-    if (!vertex || !fragment || !program) {
-      callbacksRef.current.onWebGLError?.();
-      return undefined;
-    }
-    gl.attachShader(program, vertex);
-    gl.attachShader(program, fragment);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      callbacksRef.current.onWebGLError?.();
-      return undefined;
-    }
-    gl.useProgram(program);
-
-    const uniforms = {};
-    for (const name of [
-      'uOrientation',
-      'uProjection',
-      'uCamera',
-      'uRadius',
-      'uTileRadius',
-      'uSpin',
-      'uStretch',
-      'uShift',
-      'uAtlas',
-      'uCells',
-      'uInset',
-      'uRoundness',
-      'uGrayscale',
-      'uDim',
-      'uReveal',
-      'uPlaceholder',
-      'uTone'
-    ]) {
-      uniforms[name] = gl.getUniformLocation(program, name);
-    }
+    let program = null;
+    let vertex = null;
+    let fragment = null;
+    let uniforms = {};
+    let vao = null;
+    let cornerBuffer = null;
+    let indexBuffer = null;
+    let tileBuffer = null;
+    let atlasTexture = null;
+    let maxTexSize = 4096;
+    let contextLost = false;
 
     const corners = [];
     const indices = [];
@@ -293,37 +267,104 @@ const InfiniteMenu = forwardRef(({
       }
     }
 
-    const vao = gl.createVertexArray();
-    gl.bindVertexArray(vao);
-    const cornerBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, cornerBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STATIC_DRAW);
-    const cornerLocation = gl.getAttribLocation(program, 'aCorner');
-    gl.enableVertexAttribArray(cornerLocation);
-    gl.vertexAttribPointer(cornerLocation, 2, gl.FLOAT, false, 0, 0);
-    const indexBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
-    const tileBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, tileBuffer);
-    const tileLocation = gl.getAttribLocation(program, 'aTile');
-    gl.enableVertexAttribArray(tileLocation);
-    gl.vertexAttribPointer(tileLocation, 4, gl.FLOAT, false, 0, 0);
-    gl.vertexAttribDivisor(tileLocation, 1);
-    gl.bindVertexArray(null);
+    const initGLResources = () => {
+      if (gl.isContextLost()) return false;
+      vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
+      fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+      program = gl.createProgram();
+      if (!vertex || !fragment || !program) return false;
+      gl.attachShader(program, vertex);
+      gl.attachShader(program, fragment);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
+      gl.useProgram(program);
 
-    const atlasTexture = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
-    gl.uniform1i(uniforms.uAtlas, 0);
+      uniforms = {};
+      for (const name of [
+        'uOrientation',
+        'uProjection',
+        'uCamera',
+        'uRadius',
+        'uTileRadius',
+        'uSpin',
+        'uStretch',
+        'uShift',
+        'uAtlas',
+        'uCells',
+        'uInset',
+        'uRoundness',
+        'uGrayscale',
+        'uDim',
+        'uReveal',
+        'uPlaceholder',
+        'uTone'
+      ]) {
+        uniforms[name] = gl.getUniformLocation(program, name);
+      }
+
+      vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      cornerBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, cornerBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STATIC_DRAW);
+      const cornerLocation = gl.getAttribLocation(program, 'aCorner');
+      gl.enableVertexAttribArray(cornerLocation);
+      gl.vertexAttribPointer(cornerLocation, 2, gl.FLOAT, false, 0, 0);
+      indexBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+      tileBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, tileBuffer);
+      const tileLocation = gl.getAttribLocation(program, 'aTile');
+      gl.enableVertexAttribArray(tileLocation);
+      gl.vertexAttribPointer(tileLocation, 4, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(tileLocation, 1);
+      gl.bindVertexArray(null);
+
+      atlasTexture = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+      gl.uniform1i(uniforms.uAtlas, 0);
+
+      const reportedMax = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      maxTexSize = clamp(typeof reportedMax === 'number' && reportedMax > 0 ? reportedMax : 2048, 512, 4096);
+      return true;
+    };
+
+    if (!initGLResources()) {
+      callbacksRef.current.onWebGLError?.();
+      return undefined;
+    }
 
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const atlas = { canvas: document.createElement('canvas'), cells: 1, cell: 512, request: 0, dirty: false };
+    const atlas = {
+      canvas: document.createElement('canvas'),
+      cells: 1,
+      cell: 512,
+      request: 0,
+      dirty: false,
+      key: '',
+      loaded: new Set(),
+      failed: new Map()
+    };
+    const retryTimers = new Set();
+    const isCrossOriginUrl = src => {
+      if (!src) return false;
+      try {
+        return new URL(src, window.location.href).origin !== window.location.origin;
+      } catch {
+        return false;
+      }
+    };
+    const clearRetryTimers = () => {
+      retryTimers.forEach(id => window.clearTimeout(id));
+      retryTimers.clear();
+    };
     const drag = { active: false, id: -1, x: 0, y: 0, dx: 0, dy: 0, moved: 0, start: 0 };
     const state = {
       width: 1,
@@ -384,8 +425,10 @@ const InfiniteMenu = forwardRef(({
       });
       const data = new Float32Array(s.count * 4);
       state.tiles.forEach((tile, i) => data.set([tile[0], tile[1], tile[2], state.assign[i]], i * 4));
-      gl.bindBuffer(gl.ARRAY_BUFFER, tileBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      if (!contextLost && !gl.isContextLost() && tileBuffer) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, tileBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      }
 
       const targetItem = items > 0 ? ((s.initialIndex % items) + items) % items : 0;
       if (!state.initializedOrientation) {
@@ -434,18 +477,144 @@ const InfiniteMenu = forwardRef(({
     };
 
     const uploadAtlas = () => {
+      if (contextLost || gl.isContextLost() || !atlasTexture) {
+        atlas.dirty = true;
+        return;
+      }
       atlas.dirty = false;
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas);
-      gl.generateMipmap(gl.TEXTURE_2D);
+      try {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      } catch {
+        atlas.dirty = true;
+      }
+    };
+
+    const drawAtlasCell = (ctx, image, index, request) => {
+      if (!alive || request !== atlas.request || !ctx) return false;
+      if (!image || !image.naturalWidth || !image.naturalHeight) return false;
+      try {
+        const size = atlas.cell;
+        const scale = Math.max(size / image.naturalWidth, size / image.naturalHeight);
+        const width = image.naturalWidth * scale;
+        const height = image.naturalHeight * scale;
+        const x = (index % atlas.cells) * size;
+        const y = Math.floor(index / atlas.cells) * size;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, size, size);
+        ctx.clip();
+        ctx.drawImage(image, x + (size - width) / 2, y + (size - height) / 2, width, height);
+        ctx.restore();
+        atlas.loaded.add(index);
+        atlas.failed.delete(index);
+        atlas.dirty = true;
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    const loadSingleTile = (src, index, request, ctx, onSettled, attempt = 0) => {
+      if (!alive || request !== atlas.request) return;
+      if (!src) {
+        onSettled();
+        return;
+      }
+
+      const crossOrigin = isCrossOriginUrl(src);
+      if (!crossOrigin && attempt === 0) {
+        const cached = getRetainedImage(src);
+        if (cached && drawAtlasCell(ctx, cached, index, request)) {
+          onSettled();
+          return;
+        }
+      }
+
+      const image = new Image();
+      if (crossOrigin) {
+        image.crossOrigin = 'anonymous';
+      }
+      image.decoding = 'async';
+
+      let finished = false;
+      const retryOrFail = () => {
+        if (finished || !alive || request !== atlas.request) return;
+        finished = true;
+        if (attempt < 3) {
+          const delay = attempt === 0 ? 350 : attempt === 1 ? 900 : 2000;
+          const id = window.setTimeout(() => {
+            retryTimers.delete(id);
+            loadSingleTile(src, index, request, ctx, onSettled, attempt + 1);
+          }, delay);
+          retryTimers.add(id);
+          return;
+        }
+        atlas.failed.set(index, src);
+        onSettled();
+      };
+
+      image.onload = () => {
+        if (finished || !alive || request !== atlas.request) return;
+        const commit = () => {
+          if (finished || !alive || request !== atlas.request) return;
+          if (drawAtlasCell(ctx, image, index, request)) {
+            finished = true;
+            onSettled();
+          } else {
+            retryOrFail();
+          }
+        };
+        if (typeof image.decode === 'function') {
+          image.decode().then(commit).catch(() => {
+            if (image.naturalWidth > 0 && image.naturalHeight > 0) commit();
+            else retryOrFail();
+          });
+        } else {
+          commit();
+        }
+      };
+
+      image.onerror = retryOrFail;
+      image.src = src;
+    };
+
+    const retryFailedTiles = () => {
+      if (!alive || !atlas.failed.size) return;
+      const ctx = atlas.canvas.getContext('2d');
+      if (!ctx) return;
+      const request = atlas.request;
+      const entries = Array.from(atlas.failed.entries());
+      atlas.failed.clear();
+      entries.forEach(([index, src]) => {
+        loadSingleTile(src, index, request, ctx, () => wake(), 0);
+      });
     };
 
     const loadItems = list => {
+      const nextKey = list.map(item => item?.image ?? '').join('|');
+      if (nextKey === atlas.key && list.length > 0 && atlas.loaded.size >= list.length) {
+        layout();
+        if (atlas.dirty) uploadAtlas();
+        wake();
+        return;
+      }
+      if (nextKey === atlas.key && atlas.failed.size > 0) {
+        layout();
+        retryFailedTiles();
+        return;
+      }
+
+      clearRetryTimers();
       const request = ++atlas.request;
+      atlas.key = nextKey;
+      atlas.loaded.clear();
+      atlas.failed.clear();
       const total = Math.max(1, list.length);
       atlas.cells = Math.ceil(Math.sqrt(total));
-      atlas.cell = clamp(Math.floor(4096 / atlas.cells), 64, 512);
+      atlas.cell = clamp(Math.floor(maxTexSize / atlas.cells), 64, 512);
       atlas.canvas.width = atlas.cells * atlas.cell;
       atlas.canvas.height = atlas.cells * atlas.cell;
       const ctx = atlas.canvas.getContext('2d');
@@ -454,38 +623,18 @@ const InfiniteMenu = forwardRef(({
       layout();
       let pending = list.length;
       if (!pending) state.started = true;
+      const done = () => {
+        pending -= 1;
+        if (pending <= 0) state.started = true;
+        wake();
+      };
       list.forEach((item, index) => {
-        const image = new Image();
-        image.crossOrigin = 'anonymous';
-        image.decoding = 'async';
-        const done = () => {
-          pending -= 1;
-          if (pending <= 0) state.started = true;
-          wake();
-        };
-        image.onload = () => {
-          if (!alive || request !== atlas.request || !ctx) return;
-          const size = atlas.cell;
-          const scale = Math.max(size / image.naturalWidth, size / image.naturalHeight);
-          const width = image.naturalWidth * scale;
-          const height = image.naturalHeight * scale;
-          const x = (index % atlas.cells) * size;
-          const y = Math.floor(index / atlas.cells) * size;
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(x, y, size, size);
-          ctx.clip();
-          ctx.drawImage(image, x + (size - width) / 2, y + (size - height) / 2, width, height);
-          ctx.restore();
-          atlas.dirty = true;
-          done();
-        };
-        image.onerror = () => {
-          if (!alive || request !== atlas.request) return;
-          done();
-        };
-        image.src = item?.image ?? '';
+        loadSingleTile(item?.image ?? '', index, request, ctx, done, 0);
       });
+      if (atlas.dirty) {
+        uploadAtlas();
+        wake();
+      }
     };
 
     const tileRadius = () =>
@@ -704,6 +853,7 @@ const InfiniteMenu = forwardRef(({
     };
 
     const render = () => {
+      if (contextLost || gl.isContextLost() || !program || !vao || !atlasTexture) return;
       const s = settingsRef.current;
       const aspect = state.width / state.height;
       const f = 1 / Math.tan(FOV / 2);
@@ -884,9 +1034,34 @@ const InfiniteMenu = forwardRef(({
       wake();
     };
 
+    const onContextLost = event => {
+      event.preventDefault();
+      contextLost = true;
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+      if (!alive) return;
+      if (!initGLResources()) {
+        callbacksRef.current.onWebGLError?.();
+        return;
+      }
+      state.count = 0;
+      state.itemCount = 0;
+      layout();
+      atlas.dirty = true;
+      uploadAtlas();
+      resize();
+      wake();
+    };
+
     engineRef.current = {
       loadItems,
-      wake,
+      wake: () => {
+        retryFailedTiles();
+        wake();
+      },
       getTilePx: () => state.tilePx,
       beginExternalDrag,
       moveExternalDrag,
@@ -894,6 +1069,8 @@ const InfiniteMenu = forwardRef(({
       navigateDirection
     };
 
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
@@ -909,6 +1086,7 @@ const InfiniteMenu = forwardRef(({
       visible = entries.some(entry => entry.isIntersecting);
       if (visible) {
         last = 0;
+        retryFailedTiles();
         wake();
       }
     });
@@ -918,9 +1096,12 @@ const InfiniteMenu = forwardRef(({
 
     return () => {
       alive = false;
+      clearRetryTimers();
       cancelAnimationFrame(raf);
       clearTimeout(timer);
       engineRef.current = null;
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
@@ -932,14 +1113,16 @@ const InfiniteMenu = forwardRef(({
       root.removeEventListener('focusout', onFocusOut);
       resizeObserver.disconnect();
       visibility.disconnect();
-      gl.deleteTexture(atlasTexture);
-      gl.deleteBuffer(cornerBuffer);
-      gl.deleteBuffer(indexBuffer);
-      gl.deleteBuffer(tileBuffer);
-      gl.deleteVertexArray(vao);
-      gl.deleteProgram(program);
-      gl.deleteShader(vertex);
-      gl.deleteShader(fragment);
+      if (!gl.isContextLost()) {
+        if (atlasTexture) gl.deleteTexture(atlasTexture);
+        if (cornerBuffer) gl.deleteBuffer(cornerBuffer);
+        if (indexBuffer) gl.deleteBuffer(indexBuffer);
+        if (tileBuffer) gl.deleteBuffer(tileBuffer);
+        if (vao) gl.deleteVertexArray(vao);
+        if (program) gl.deleteProgram(program);
+        if (vertex) gl.deleteShader(vertex);
+        if (fragment) gl.deleteShader(fragment);
+      }
     };
   }, []);
 

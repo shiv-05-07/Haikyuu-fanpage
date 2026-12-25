@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { CHARACTERS } from '@/data/haikyuuData';
+import { getRetainedImage } from '@/lib/imagePreloader';
 import InfiniteMenu from './InfiniteMenu';
 import {
   ScrollReveal,
@@ -171,46 +172,63 @@ function preloadAssetSlot(entry, kind) {
     return entry[promiseKey];
   }
 
+  const retained = getRetainedImage(url);
+  if (retained) {
+    entry[readyKey] = true;
+    entry[decodedKey] = true;
+    entry[imgKey] = retained;
+    entry.lastUsed = ++cacheAccessCounter;
+    return Promise.resolve(true);
+  }
+
   const promise = new Promise((resolve) => {
-    const img = new Image();
-    img.decoding = 'async';
+    const attemptLoad = (attempt) => {
+      const img = new Image();
+      img.decoding = 'async';
 
-    const fail = () => {
-      entry[readyKey] = false;
-      entry[decodedKey] = false;
-      entry[imgKey] = null;
-      // Never permanently cache failed promises so subsequent attempts can recover
-      if (entry[promiseKey] === promise) {
-        entry[promiseKey] = null;
-      }
-      resolve(false);
+      const fail = () => {
+        if (attempt < 1) {
+          window.setTimeout(() => attemptLoad(attempt + 1), 250);
+          return;
+        }
+        entry[readyKey] = false;
+        entry[decodedKey] = false;
+        entry[imgKey] = null;
+        // Never permanently cache failed promises so subsequent attempts can recover
+        if (entry[promiseKey] === promise) {
+          entry[promiseKey] = null;
+        }
+        resolve(false);
+      };
+
+      const succeed = (decoded) => {
+        if (img.naturalWidth <= 0 || img.naturalHeight <= 0) {
+          fail();
+          return;
+        }
+        entry[readyKey] = true;
+        entry[decodedKey] = decoded;
+        entry[imgKey] = img;
+        entry.lastUsed = ++cacheAccessCounter;
+        resolve(true);
+      };
+
+      img.onload = () => {
+        if (typeof img.decode === 'function') {
+          img
+            .decode()
+            .then(() => succeed(true))
+            .catch(() => succeed(img.naturalWidth > 0 && img.naturalHeight > 0));
+        } else {
+          succeed(true);
+        }
+      };
+
+      img.onerror = fail;
+      img.src = url;
     };
 
-    const succeed = (decoded) => {
-      if (img.naturalWidth <= 0) {
-        fail();
-        return;
-      }
-      entry[readyKey] = true;
-      entry[decodedKey] = decoded;
-      entry[imgKey] = img;
-      entry.lastUsed = ++cacheAccessCounter;
-      resolve(true);
-    };
-
-    img.onload = () => {
-      if (typeof img.decode === 'function') {
-        img
-          .decode()
-          .then(() => succeed(true))
-          .catch(() => succeed(img.naturalWidth > 0));
-      } else {
-        succeed(true);
-      }
-    };
-
-    img.onerror = fail;
-    img.src = url;
+    attemptLoad(0);
   });
 
   entry[promiseKey] = promise;
@@ -266,6 +284,7 @@ function loadAndDecodeDomImg(imgEl, url, charId, altText) {
     imgEl.dataset.charId === charId &&
     imgEl.complete &&
     imgEl.naturalWidth > 0 &&
+    imgEl.naturalHeight > 0 &&
     (!imgEl.currentSrc || imgEl.currentSrc === resolvedHref)
   ) {
     if (altText !== undefined && imgEl.alt !== altText) {
@@ -286,6 +305,7 @@ function loadAndDecodeDomImg(imgEl, url, charId, altText) {
     if (
       !imgEl.complete ||
       imgEl.naturalWidth <= 0 ||
+      imgEl.naturalHeight <= 0 ||
       (imgEl.currentSrc && imgEl.currentSrc !== resolvedHref)
     ) {
       return Promise.resolve(false);
@@ -295,6 +315,7 @@ function loadAndDecodeDomImg(imgEl, url, charId, altText) {
       if (!isCurrent()) return false;
       if (
         imgEl.naturalWidth <= 0 ||
+        imgEl.naturalHeight <= 0 ||
         (imgEl.currentSrc && imgEl.currentSrc !== resolvedHref)
       ) {
         return false;
@@ -317,27 +338,86 @@ function loadAndDecodeDomImg(imgEl, url, charId, altText) {
   };
 
   return new Promise((resolve) => {
+    let retries = 0;
+    let settled = false;
+    let retryTimer = 0;
+    let timeoutTimer = 0;
+
+    const clearTimers = () => {
+      if (retryTimer) {
+        window.clearTimeout(retryTimer);
+        retryTimer = 0;
+      }
+      if (timeoutTimer) {
+        window.clearTimeout(timeoutTimer);
+        timeoutTimer = 0;
+      }
+    };
+
     const cleanup = () => {
+      clearTimers();
       imgEl.removeEventListener('load', onLoad);
       imgEl.removeEventListener('error', onError);
     };
 
-    const onLoad = () => {
+    const finalize = (ok) => {
+      if (settled) return;
+      settled = true;
       cleanup();
+      resolve(ok);
+    };
+
+    const armTimeout = () => {
+      if (timeoutTimer) window.clearTimeout(timeoutTimer);
+      timeoutTimer = window.setTimeout(() => {
+        if (!isCurrent()) {
+          finalize(false);
+          return;
+        }
+        if (imgEl.complete && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+          finishDecode().then(finalize);
+          return;
+        }
+        delete imgEl.dataset.decodedUrl;
+        delete imgEl.dataset.charId;
+        finalize(false);
+      }, 10000);
+    };
+
+    const onLoad = () => {
       if (!isCurrent()) {
-        resolve(false);
+        finalize(false);
         return;
       }
-      finishDecode().then(resolve);
+      clearTimers();
+      imgEl.removeEventListener('load', onLoad);
+      imgEl.removeEventListener('error', onError);
+      finishDecode().then(finalize);
     };
 
     const onError = () => {
-      cleanup();
-      if (isCurrent()) {
-        delete imgEl.dataset.decodedUrl;
-        delete imgEl.dataset.charId;
+      if (!isCurrent()) {
+        finalize(false);
+        return;
       }
-      resolve(false);
+      delete imgEl.dataset.decodedUrl;
+      delete imgEl.dataset.charId;
+      if (retries < 2) {
+        const delay = retries === 0 ? 250 : 700;
+        retries += 1;
+        clearTimers();
+        retryTimer = window.setTimeout(() => {
+          if (!isCurrent() || settled) {
+            finalize(false);
+            return;
+          }
+          armTimeout();
+          imgEl.removeAttribute('src');
+          imgEl.src = url;
+        }, delay);
+        return;
+      }
+      finalize(false);
     };
 
     const currentAttrSrc = imgEl.getAttribute('src');
@@ -347,9 +427,10 @@ function loadAndDecodeDomImg(imgEl, url, charId, altText) {
       if (imgEl.complete) {
         if (
           imgEl.naturalWidth > 0 &&
+          imgEl.naturalHeight > 0 &&
           (!imgEl.currentSrc || imgEl.currentSrc === resolvedHref)
         ) {
-          finishDecode().then(resolve);
+          finishDecode().then(finalize);
           return;
         }
         // Previously failed load on same URL — retry cleanly
@@ -357,6 +438,7 @@ function loadAndDecodeDomImg(imgEl, url, charId, altText) {
         delete imgEl.dataset.charId;
         imgEl.addEventListener('load', onLoad);
         imgEl.addEventListener('error', onError);
+        armTimeout();
         imgEl.removeAttribute('src');
         imgEl.src = url;
         return;
@@ -364,6 +446,7 @@ function loadAndDecodeDomImg(imgEl, url, charId, altText) {
       // Currently loading this exact URL — wait for its load/error event
       imgEl.addEventListener('load', onLoad);
       imgEl.addEventListener('error', onError);
+      armTimeout();
       return;
     }
 
@@ -374,16 +457,17 @@ function loadAndDecodeDomImg(imgEl, url, charId, altText) {
     delete imgEl.dataset.charId;
     imgEl.addEventListener('load', onLoad);
     imgEl.addEventListener('error', onError);
+    armTimeout();
     imgEl.src = url;
 
     // Only allow synchronous completion if currentSrc already matches the NEW resolved URL
     if (
       imgEl.complete &&
       imgEl.naturalWidth > 0 &&
+      imgEl.naturalHeight > 0 &&
       imgEl.currentSrc === resolvedHref
     ) {
-      cleanup();
-      finishDecode().then(resolve);
+      finishDecode().then(finalize);
     }
   });
 }
@@ -396,6 +480,7 @@ function isDomImgReadyForCharacter(imgEl, url, charId) {
     imgEl.dataset.charId === charId &&
     imgEl.complete &&
     imgEl.naturalWidth > 0 &&
+    imgEl.naturalHeight > 0 &&
     (!imgEl.currentSrc || imgEl.currentSrc === resolvedHref)
   );
 }
@@ -1733,8 +1818,16 @@ export default function CharacterArchive() {
                     <img
                       src={char.previewImage}
                       alt={char.name}
-                      loading="lazy"
+                      loading="eager"
                       decoding="async"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (img.dataset.retried) return;
+                        img.dataset.retried = '1';
+                        window.setTimeout(() => {
+                          img.src = char.previewImage;
+                        }, 300);
+                      }}
                       className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
                     />
                   </button>

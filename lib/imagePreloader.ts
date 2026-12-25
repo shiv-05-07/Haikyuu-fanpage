@@ -71,6 +71,15 @@ export function isImageDecoded(src: string): boolean {
   return decodedUrls.has(src);
 }
 
+export function getRetainedImage(src: string): HTMLImageElement | null {
+  if (!src) return null;
+  const img = retainedImages.get(src);
+  if (img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+    return img;
+  }
+  return null;
+}
+
 export function decodeImageAsset(src: string, retain = true): Promise<boolean> {
   if (typeof window === 'undefined' || !src) return Promise.resolve(false);
   if (decodedUrls.has(src)) return Promise.resolve(true);
@@ -84,7 +93,7 @@ export function decodeImageAsset(src: string, retain = true): Promise<boolean> {
 
     const finish = (ok: boolean) => {
       inflightMap.delete(src);
-      if (ok && img.naturalWidth > 0) {
+      if (ok && img.naturalWidth > 0 && img.naturalHeight > 0) {
         decodedUrls.add(src);
         if (retain) retainedImages.set(src, img);
         resolve(true);
