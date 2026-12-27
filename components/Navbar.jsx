@@ -432,8 +432,8 @@ export default function Navbar() {
               className="flex items-center gap-1.5 sm:gap-2 shrink-0"
             >
               <ThemeToggle
-                className="w-9 h-9 rounded-full island-icon-btn inline-flex items-center justify-center active:scale-92 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)]"
-                iconClassName="w-[17px] h-[17px] text-[var(--island-accent)]"
+                className="w-9 h-9 rounded-full island-theme-toggle inline-flex items-center justify-center active:scale-92 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)]"
+                iconClassName="w-[17px] h-[17px] text-[var(--island-switch-fg)]"
               />
 
               <button
