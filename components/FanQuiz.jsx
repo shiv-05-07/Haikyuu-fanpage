@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { QUIZ_QUESTIONS } from '@/data/haikyuuData';
 import { Trophy, CheckCircle2, XCircle, RotateCcw, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import BlobButton from './BlobButton';
 import {
   ScrollReveal,
   HeadingReveal,
@@ -193,10 +194,11 @@ export default function FanQuiz() {
                       <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[52ch]">
                         {question.explanation}
                       </p>
-                      <button
+                      <BlobButton
                         type="button"
+                        variant="primary"
                         onClick={handleNext}
-                        className="group inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-on-primary)] text-xs font-semibold active:scale-[0.97] transition-all whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                        className="group min-h-[44px] px-5 py-2.5 text-xs font-semibold whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                       >
                         <span>
                           {currentIndex + 1 < QUIZ_QUESTIONS.length
@@ -204,7 +206,7 @@ export default function FanQuiz() {
                             : 'View Results'}
                         </span>
                         <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                      </button>
+                      </BlobButton>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -242,14 +244,15 @@ export default function FanQuiz() {
                     : 'Great warm-up! Revisit the archive and rivalries, then take another shot at the summit.'}
                 </p>
 
-                <button
+                <BlobButton
                   type="button"
+                  variant="primary"
                   onClick={handleRestart}
-                  className="inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-on-primary)] text-sm font-semibold active:scale-[0.97] transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                  className="min-h-[44px] px-6 py-2.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                 >
                   <RotateCcw className="w-4 h-4" aria-hidden="true" />
                   <span>Restart Quiz</span>
-                </button>
+                </BlobButton>
               </motion.div>
             )}
           </AnimatePresence>

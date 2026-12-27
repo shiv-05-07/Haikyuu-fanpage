@@ -2,6 +2,7 @@
 
 import { ArrowUp } from 'lucide-react';
 import { usePrefersReducedMotion } from './MotionSystem';
+import BlobButton from './BlobButton';
 
 const FOOTER_LINKS = [
   { id: 'story', label: 'Story' },
@@ -77,15 +78,16 @@ export default function Footer() {
           </nav>
 
           {/* Back to Top */}
-          <button
+          <BlobButton
             type="button"
+            variant="secondary"
             onClick={scrollToTop}
             aria-label="Back to top"
-            className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-full theme-control text-xs font-medium active:scale-95 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+            className="min-h-[42px] px-5 py-2 text-xs font-medium shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
           >
             <span>Back to top</span>
-            <ArrowUp className="w-3.5 h-3.5 text-[var(--accent-primary)]" aria-hidden="true" />
-          </button>
+            <ArrowUp className="w-3.5 h-3.5 text-[var(--accent-primary)] blob-icon-accent" aria-hidden="true" />
+          </BlobButton>
         </div>
 
         <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">

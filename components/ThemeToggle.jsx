@@ -3,6 +3,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { Sun, Moon } from 'lucide-react';
 
+import { motion, AnimatePresence } from 'motion/react';
+
 function subscribeTheme(callback) {
   if (typeof window === 'undefined') return () => {};
   window.addEventListener('haikyuu-theme-change', callback);
@@ -39,7 +41,7 @@ function applyTheme(isDark) {
   }
 }
 
-export default function ThemeToggle() {
+export default function ThemeToggle({ className = '', iconClassName = '' }) {
   const isDark = useSyncExternalStore(
     subscribeTheme,
     getThemeSnapshot,
@@ -59,19 +61,45 @@ export default function ThemeToggle() {
     window.dispatchEvent(new Event('haikyuu-theme-change'));
   };
 
+  const resolvedIconClass =
+    iconClassName || 'w-[17px] h-[17px] text-[var(--accent-primary)]';
+
   return (
     <button
       type="button"
       onClick={toggleTheme}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      className="w-9 h-9 sm:w-10 sm:h-10 rounded-full theme-control inline-flex items-center justify-center active:scale-95 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+      className={
+        className ||
+        'w-9 h-9 sm:w-10 sm:h-10 rounded-full theme-control inline-flex items-center justify-center active:scale-95 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]'
+      }
     >
-      {isDark ? (
-        <Sun className="w-4 h-4 text-[var(--accent-primary)]" />
-      ) : (
-        <Moon className="w-4 h-4 text-[var(--accent-primary)]" />
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {isDark ? (
+          <motion.span
+            key="sun"
+            initial={{ rotate: -45, scale: 0.65, opacity: 0 }}
+            animate={{ rotate: 0, scale: 1, opacity: 1 }}
+            exit={{ rotate: 45, scale: 0.65, opacity: 0 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="inline-flex items-center justify-center"
+          >
+            <Sun className={resolvedIconClass} />
+          </motion.span>
+        ) : (
+          <motion.span
+            key="moon"
+            initial={{ rotate: 45, scale: 0.65, opacity: 0 }}
+            animate={{ rotate: 0, scale: 1, opacity: 1 }}
+            exit={{ rotate: -45, scale: 0.65, opacity: 0 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="inline-flex items-center justify-center"
+          >
+            <Moon className={resolvedIconClass} />
+          </motion.span>
+        )}
+      </AnimatePresence>
     </button>
   );
 }

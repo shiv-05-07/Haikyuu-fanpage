@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
+import BlobButton from './BlobButton';
 import {
   HeadingReveal,
   DepthLayer,
@@ -160,25 +161,27 @@ export default function Hero() {
               {...enter(0.28)}
               className="flex flex-wrap items-center gap-3 sm:gap-4"
             >
-              <a
+              <BlobButton
                 href="#story"
+                variant="primary"
                 onClick={(e) => handleSmoothJump(e, 'story')}
-                className="group inline-flex items-center gap-2 min-h-[44px] px-6 py-2.5 rounded-full bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-on-primary)] text-sm font-semibold active:scale-[0.97] transition-all duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
+                className="group min-h-[46px] px-6 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
               >
                 <span>Explore the Story</span>
                 <ArrowRight
                   className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5"
                   aria-hidden="true"
                 />
-              </a>
+              </BlobButton>
 
-              <a
+              <BlobButton
                 href="#characters"
+                variant="secondary"
                 onClick={(e) => handleSmoothJump(e, 'characters')}
-                className="inline-flex items-center min-h-[44px] px-6 py-2.5 rounded-full theme-control text-sm font-medium active:scale-[0.97] whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                className="min-h-[46px] px-6 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
               >
-                Meet the Roster
-              </a>
+                <span>Meet the Roster</span>
+              </BlobButton>
             </motion.div>
           </div>
 

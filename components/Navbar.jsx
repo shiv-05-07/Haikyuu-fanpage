@@ -1,9 +1,10 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Menu, X, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import ThemeToggle from './ThemeToggle';
+import BlobButton from './BlobButton';
 import {
   usePrefersReducedMotion,
   ScrollProgressBar,
@@ -11,52 +12,240 @@ import {
 } from './MotionSystem';
 
 const NAV_ITEMS = [
-  { id: 'story', label: 'Story' },
-  { id: 'characters', label: 'Characters' },
-  { id: 'rivalries', label: 'Rivalries' },
-  { id: 'timeline', label: 'Timeline' },
-  { id: 'gallery', label: 'Gallery' },
+  { id: 'story', label: 'Story', index: '01' },
+  { id: 'characters', label: 'Characters', index: '02' },
+  { id: 'rivalries', label: 'Rivalries', index: '03' },
+  { id: 'timeline', label: 'Timeline', index: '04' },
+  { id: 'gallery', label: 'Gallery', index: '05' },
 ];
 
+// Tuned slightly under-damped on open for organic Apple-style settling,
+// and cleanly damped on close so the capsule retracts with zero snap or bounce.
+const ISLAND_OPEN_SPRING = {
+  type: 'spring',
+  stiffness: 320,
+  damping: 30,
+  mass: 0.86,
+};
+
+const ISLAND_CLOSE_SPRING = {
+  type: 'spring',
+  stiffness: 340,
+  damping: 33,
+  mass: 0.84,
+};
+
+const MENU_LIST_VARIANTS = {
+  open: {
+    opacity: 1,
+    transition: {
+      delayChildren: 0.08,
+      staggerChildren: 0.035,
+      staggerDirection: 1,
+    },
+  },
+  closed: {
+    opacity: 0,
+    transition: {
+      staggerChildren: 0.018,
+      staggerDirection: -1,
+      duration: 0.16,
+      ease: MOTION_TOKENS.ease.editorial,
+    },
+  },
+};
+
+const MENU_ITEM_VARIANTS = {
+  open: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      duration: 0.34,
+      ease: [0.22, 1, 0.36, 1],
+    },
+  },
+  closed: {
+    opacity: 0,
+    y: -8,
+    scale: 0.975,
+    transition: {
+      duration: 0.16,
+      ease: [0.4, 0, 1, 1],
+    },
+  },
+};
+
+const FOOTER_CTA_VARIANTS = {
+  open: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      duration: 0.36,
+      delay: 0.18,
+      ease: [0.22, 1, 0.36, 1],
+    },
+  },
+  closed: {
+    opacity: 0,
+    y: -10,
+    scale: 0.97,
+    transition: {
+      duration: 0.14,
+      ease: [0.4, 0, 1, 1],
+    },
+  },
+};
+
+function DynamicMenuGlyph({ isOpen, reducedMotion }) {
+  const transition = reducedMotion
+    ? { duration: 0.1 }
+    : { type: 'spring', stiffness: 460, damping: 32, mass: 0.7 };
+
+  return (
+    <span
+      aria-hidden="true"
+      className="relative w-[18px] h-[14px] inline-flex items-center justify-center"
+    >
+      <motion.span
+        initial={false}
+        animate={
+          isOpen
+            ? { y: 0, rotate: 45, width: 16 }
+            : { y: -4.2, rotate: 0, width: 17 }
+        }
+        transition={transition}
+        className="absolute h-[1.75px] rounded-full bg-current origin-center"
+      />
+      <motion.span
+        initial={false}
+        animate={
+          isOpen
+            ? { opacity: 0, scaleX: 0.2 }
+            : { opacity: 1, scaleX: 1 }
+        }
+        transition={reducedMotion ? { duration: 0.08 } : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+        className="absolute w-[11px] h-[1.75px] rounded-full bg-current origin-center translate-x-[3px]"
+      />
+      <motion.span
+        initial={false}
+        animate={
+          isOpen
+            ? { y: 0, rotate: -45, width: 16 }
+            : { y: 4.2, rotate: 0, width: 17 }
+        }
+        transition={transition}
+        className="absolute h-[1.75px] rounded-full bg-current origin-center"
+      />
+    </span>
+  );
+}
+
 export default function Navbar() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('');
   const [isScrolled, setIsScrolled] = useState(false);
-  const headerRef = useRef(null);
+
+  const brandRef = useRef(null);
+  const controlsRef = useRef(null);
+  const topBarRef = useRef(null);
+  const panelRef = useRef(null);
+  const menuButtonRef = useRef(null);
+  const firstLinkRef = useRef(null);
+
+  const [metrics, setMetrics] = useState({
+    collapsedWidth: 274,
+    collapsedHeight: 54,
+    expandedWidth: 400,
+    panelHeight: 332,
+    measured: false,
+  });
+
   const prefersReducedMotion = usePrefersReducedMotion();
 
-  const updateNavbarHeightVar = useCallback(() => {
-    if (!headerRef.current || typeof document === 'undefined') return;
-    const height = Math.ceil(headerRef.current.getBoundingClientRect().height);
-    if (height > 0) {
-      document.documentElement.style.setProperty('--nav-height', `${height}px`);
-    }
+  const measureIsland = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const vw = window.innerWidth || 390;
+    const isSm = vw >= 640;
+
+    // Horizontal padding + deliberate breathing space between Haikyuu!! brand and control cluster
+    const horizontalPadding = isSm ? 24 : 20;
+    const middleGap = isSm ? 44 : 28;
+
+    const brandW = brandRef.current
+      ? Math.ceil(brandRef.current.getBoundingClientRect().width)
+      : 122;
+    const controlsW = controlsRef.current
+      ? Math.ceil(controlsRef.current.getBoundingClientRect().width)
+      : 84;
+    const barH = topBarRef.current
+      ? Math.ceil(topBarRef.current.getBoundingClientRect().height)
+      : isSm
+        ? 56
+        : 52;
+    const panelH = panelRef.current
+      ? Math.ceil(panelRef.current.scrollHeight)
+      : 332;
+
+    const collapsedW = Math.min(vw - 24, brandW + controlsW + middleGap + horizontalPadding);
+    const expandedW = Math.min(vw - 24, isSm ? 440 : 400);
+
+    // Keep --nav-height pinned to the collapsed pill footprint so expanding
+    // the Dynamic Island never pushes sticky gallery stacks or scroll targets.
+    const topOffset = isSm ? 16 : 12;
+    const navFootprint = topOffset + barH;
+    document.documentElement.style.setProperty('--nav-height', `${navFootprint}px`);
+
+    setMetrics((prev) => {
+      if (
+        prev.measured &&
+        prev.collapsedWidth === collapsedW &&
+        prev.collapsedHeight === barH &&
+        prev.expandedWidth === expandedW &&
+        prev.panelHeight === panelH
+      ) {
+        return prev;
+      }
+      return {
+        collapsedWidth: collapsedW,
+        collapsedHeight: barH,
+        expandedWidth: expandedW,
+        panelHeight: panelH,
+        measured: true,
+      };
+    });
   }, []);
 
   useEffect(() => {
-    updateNavbarHeightVar();
-    let resizeObserver;
-    if (typeof ResizeObserver !== 'undefined' && headerRef.current) {
-      resizeObserver = new ResizeObserver(updateNavbarHeightVar);
-      resizeObserver.observe(headerRef.current);
+    const rafId = window.requestAnimationFrame(measureIsland);
+    let ro;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(measureIsland);
+      if (brandRef.current) ro.observe(brandRef.current);
+      if (controlsRef.current) ro.observe(controlsRef.current);
+      if (topBarRef.current) ro.observe(topBarRef.current);
+      if (panelRef.current) ro.observe(panelRef.current);
     }
-    window.addEventListener('resize', updateNavbarHeightVar, { passive: true });
+    window.addEventListener('resize', measureIsland, { passive: true });
     return () => {
-      if (resizeObserver) resizeObserver.disconnect();
-      window.removeEventListener('resize', updateNavbarHeightVar);
+      window.cancelAnimationFrame(rafId);
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', measureIsland);
     };
-  }, [updateNavbarHeightVar, mobileMenuOpen]);
+  }, [measureIsland]);
 
   useEffect(() => {
     let rafId = null;
 
     const evaluateScroll = () => {
       const scrollY = window.scrollY || window.pageYOffset;
-      setIsScrolled(scrollY > 12);
+      setIsScrolled(scrollY > 18);
 
-      const navHeight = headerRef.current
-        ? headerRef.current.getBoundingClientRect().height
-        : 68;
+      const navHeight =
+        Number.parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue('--nav-height')
+        ) || 70;
       const triggerLine = navHeight + Math.min(window.innerHeight * 0.28, 220);
 
       const firstSection = document.getElementById(NAV_ITEMS[0].id);
@@ -83,9 +272,7 @@ export default function Navbar() {
         }
       }
 
-      if (currentId !== undefined) {
-        setActiveSection((prev) => (prev !== currentId ? currentId : prev));
-      }
+      setActiveSection((prev) => (prev !== currentId ? currentId : prev));
     };
 
     const onScroll = () => {
@@ -96,10 +283,11 @@ export default function Navbar() {
       });
     };
 
-    evaluateScroll();
+    const initialRaf = window.requestAnimationFrame(evaluateScroll);
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
     return () => {
+      window.cancelAnimationFrame(initialRaf);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
@@ -107,18 +295,27 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!menuOpen) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mobileMenuOpen]);
+    const focusTimer = window.setTimeout(() => {
+      firstLinkRef.current?.focus({ preventScroll: true });
+    }, prefersReducedMotion ? 20 : 180);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.clearTimeout(focusTimer);
+    };
+  }, [menuOpen, prefersReducedMotion]);
 
   const handleAnchorClick = (e, targetId) => {
     e.preventDefault();
-    const wasOpen = mobileMenuOpen;
-    if (wasOpen) setMobileMenuOpen(false);
+    const wasOpen = menuOpen;
+    if (wasOpen) setMenuOpen(false);
 
     const scrollToTarget = () => {
       if (!targetId || targetId === '#') {
@@ -136,9 +333,10 @@ export default function Navbar() {
       const cleanId = targetId.replace(/^#/, '');
       const el = document.getElementById(cleanId);
       if (!el) return;
-      const navHeight = headerRef.current
-        ? headerRef.current.getBoundingClientRect().height
-        : 68;
+      const navHeight =
+        Number.parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue('--nav-height')
+        ) || 70;
       const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - navHeight - 10);
       window.scrollTo({
         top,
@@ -151,174 +349,268 @@ export default function Navbar() {
     };
 
     if (wasOpen) {
-      requestAnimationFrame(scrollToTarget);
+      // Wait just a beat so the reverse morph starts smoothly alongside scroll
+      window.setTimeout(scrollToTarget, prefersReducedMotion ? 0 : 90);
     } else {
       scrollToTarget();
     }
   };
 
+  const expandedHeight = metrics.collapsedHeight + metrics.panelHeight;
+  const collapsedRadius = Math.round(metrics.collapsedHeight / 2);
+
+  const shellTransition = prefersReducedMotion
+    ? { duration: 0.14, ease: [0.22, 1, 0.36, 1] }
+    : menuOpen
+      ? ISLAND_OPEN_SPRING
+      : { ...ISLAND_CLOSE_SPRING, delay: 0.045 };
+
+  const surfaceClass = menuOpen
+    ? 'dynamic-island-surface dynamic-island-surface-open'
+    : isScrolled
+      ? 'dynamic-island-surface dynamic-island-surface-scrolled'
+      : 'dynamic-island-surface';
+
   return (
     <>
-      <header
-        ref={headerRef}
-        className={`fixed top-0 inset-x-0 z-50 w-full transition-[background-color,height] duration-200 ${
-          isScrolled ? 'nav-glass-scrolled h-[60px]' : 'nav-glass h-[68px]'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-4 lg:gap-8">
-          {/* Zone 1: Single-line Brand Wordmark */}
-          <a
-            href="#"
-            onClick={(e) => handleAnchorClick(e, '#')}
-            className="inline-flex items-center gap-2.5 group whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] rounded-md"
+      <header className="fixed top-3 sm:top-4 inset-x-0 z-50 flex justify-center px-3 pointer-events-none">
+        <motion.div
+          initial={false}
+          animate={
+            metrics.measured
+              ? {
+                  width: menuOpen ? metrics.expandedWidth : metrics.collapsedWidth,
+                  height: menuOpen ? expandedHeight : metrics.collapsedHeight,
+                  borderRadius: menuOpen ? 28 : collapsedRadius,
+                }
+              : {
+                  height: metrics.collapsedHeight,
+                  borderRadius: collapsedRadius,
+                }
+          }
+          transition={shellTransition}
+          style={{
+            minHeight: metrics.collapsedHeight,
+            transformOrigin: '50% 0%',
+            willChange: prefersReducedMotion ? 'auto' : 'width, height, border-radius',
+          }}
+          className={`pointer-events-auto relative overflow-hidden max-w-[calc(100vw-24px)] ${surfaceClass}`}
+        >
+          {/* Persistent Top Pill Bar */}
+          <div
+            ref={topBarRef}
+            className="relative z-20 flex items-center justify-between gap-7 sm:gap-11 h-[52px] sm:h-[56px] pl-2.5 sm:pl-3 pr-2 sm:pr-2.5"
           >
-            <span
-              aria-hidden="true"
-              className="w-8 h-8 rounded-md bg-[var(--text-primary)] text-[var(--bg-canvas)] flex items-center justify-center font-jp text-sm font-bold transition-transform duration-150 group-hover:scale-105 group-active:scale-95"
-            >
-              烏
-            </span>
-            <span className="font-display text-lg sm:text-xl tracking-[-0.03em] text-[var(--text-primary)] whitespace-nowrap shrink-0">
-              Haikyuu!!
-            </span>
-          </a>
-
-          {/* Zone 2: Clean Single-Line Typography Nav Links */}
-          <nav
-            aria-label="Primary site navigation"
-            className="hidden md:flex items-center gap-5 lg:gap-7"
-          >
-            {NAV_ITEMS.map((item) => {
-              const isActive = activeSection === item.id;
-              return (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => handleAnchorClick(e, item.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`relative py-2 text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] rounded-sm ${
-                    isActive
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {item.label}
-                  {isActive && (
-                    <motion.span
-                      layoutId="nav-active-underline"
-                      transition={{
-                        type: 'spring',
-                        stiffness: 420,
-                        damping: 34,
-                      }}
-                      className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-[var(--accent-primary)] pointer-events-none"
-                    />
-                  )}
-                </a>
-              );
-            })}
-          </nav>
-
-          {/* Zone 3: Theme Toggle + Single Primary Action */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            <ThemeToggle />
-
+            {/* Brand: Haikyuu emblem + wordmark */}
             <a
-              href="#quiz"
-              onClick={(e) => handleAnchorClick(e, 'quiz')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold bg-[var(--accent-primary)] hover:bg-[var(--accent-primary-hover)] text-[var(--accent-on-primary)] rounded-full active:scale-[0.97] transition-all duration-150 whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]"
+              ref={brandRef}
+              href="#"
+              onClick={(e) => handleAnchorClick(e, '#')}
+              className="inline-flex items-center gap-2.5 group whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)] rounded-full pr-1"
             >
-              <span>Take Quiz</span>
-              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+              <motion.span
+                aria-hidden="true"
+                initial={false}
+                animate={
+                  prefersReducedMotion
+                    ? undefined
+                    : { scale: menuOpen ? 1.04 : 1 }
+                }
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[var(--island-emblem-bg)] text-[var(--island-emblem-fg)] flex items-center justify-center font-jp text-sm font-bold transition-transform duration-150 group-hover:scale-105 group-active:scale-95 shrink-0"
+              >
+                烏
+              </motion.span>
+              <span className="font-display text-[17px] sm:text-[18px] tracking-[-0.03em] text-[var(--island-text)] whitespace-nowrap shrink-0">
+                Haikyuu!!
+              </span>
             </a>
 
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              aria-expanded={mobileMenuOpen}
-              aria-controls="mobile-navigation-drawer"
-              className="md:hidden w-10 h-10 rounded-full theme-control inline-flex items-center justify-center active:scale-95 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+            {/* Right Controls: Theme Toggle + Animated Menu Trigger */}
+            <div
+              ref={controlsRef}
+              className="flex items-center gap-1.5 sm:gap-2 shrink-0"
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
+              <ThemeToggle
+                className="w-9 h-9 rounded-full island-icon-btn inline-flex items-center justify-center active:scale-92 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)]"
+                iconClassName="w-[17px] h-[17px] text-[var(--island-accent)]"
+              />
+
+              <button
+                ref={menuButtonRef}
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={menuOpen}
+                aria-controls="dynamic-island-menu"
+                className={`w-9 h-9 rounded-full island-icon-btn inline-flex items-center justify-center active:scale-92 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)] ${
+                  menuOpen
+                    ? '!bg-[var(--island-accent-soft)] !border-[var(--island-accent-border)] !text-[var(--island-accent)]'
+                    : ''
+                }`}
+              >
+                <DynamicMenuGlyph
+                  isOpen={menuOpen}
+                  reducedMotion={prefersReducedMotion}
+                />
+              </button>
+            </div>
+
+            {/* Subtle scroll reading hairline clipped inside bottom of resting pill */}
+            <motion.div
+              aria-hidden="true"
+              initial={false}
+              animate={{ opacity: menuOpen ? 0 : 1 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-none absolute inset-x-5 bottom-[1px] h-[3px] overflow-hidden rounded-full"
+            >
+              <ScrollProgressBar />
+            </motion.div>
           </div>
-        </div>
 
-        {/* Continuous Scroll Progress Rail */}
-        <ScrollProgressBar />
+          {/* Expandable Navigation Body (always mounted so open & close morph continuously) */}
+          <motion.nav
+            ref={panelRef}
+            id="dynamic-island-menu"
+            aria-label="Primary site navigation"
+            aria-hidden={!menuOpen}
+            inert={!menuOpen}
+            initial={false}
+            animate={menuOpen ? 'open' : 'closed'}
+            style={{ width: metrics.measured ? metrics.expandedWidth : '100%' }}
+            className={`absolute left-1/2 -translate-x-1/2 top-[52px] sm:top-[56px] z-10 px-3 pb-3 pt-0.5 ${
+              menuOpen ? 'pointer-events-auto' : 'pointer-events-none'
+            }`}
+          >
+            {/* Subtle separator */}
+            <motion.div
+              aria-hidden="true"
+              initial={false}
+              animate={
+                menuOpen
+                  ? { opacity: 1, scaleX: 1 }
+                  : { opacity: 0, scaleX: 0.72 }
+              }
+              transition={
+                prefersReducedMotion
+                  ? { duration: 0.1 }
+                  : {
+                      duration: menuOpen ? 0.28 : 0.16,
+                      delay: menuOpen ? 0.04 : 0,
+                      ease: [0.22, 1, 0.36, 1],
+                    }
+              }
+              className="h-px w-full bg-[var(--island-divider)] origin-center mb-2"
+            />
 
-        {/* Mobile Drawer */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.nav
-              id="mobile-navigation-drawer"
-              aria-label="Mobile navigation"
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2, ease: MOTION_TOKENS.ease.editorial }}
-              className="md:hidden absolute top-full left-0 w-full bg-[var(--bg-card)] theme-border-b px-4 py-4 flex flex-col gap-1 shadow-[var(--shadow-card)]"
+            <motion.ul
+              variants={MENU_LIST_VARIANTS}
+              className="flex flex-col gap-0.5"
             >
-              {NAV_ITEMS.map((item) => {
+              {NAV_ITEMS.map((item, idx) => {
                 const isActive = activeSection === item.id;
                 return (
-                  <a
-                    key={item.id}
-                    href={`#${item.id}`}
-                    onClick={(e) => handleAnchorClick(e, item.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`min-h-[44px] px-3.5 rounded-lg text-[15px] font-medium flex items-center justify-between transition-colors ${
-                      isActive
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
-                        : 'text-[var(--text-primary)] hover:bg-[var(--bg-canvas-alt)]'
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    {isActive && (
-                      <span className="text-xs font-mono text-[var(--accent-primary)]">
-                        Current
+                  <motion.li key={item.id} variants={MENU_ITEM_VARIANTS}>
+                    <a
+                      ref={idx === 0 ? firstLinkRef : undefined}
+                      href={`#${item.id}`}
+                      onClick={(e) => handleAnchorClick(e, item.id)}
+                      aria-current={isActive ? 'page' : undefined}
+                      tabIndex={menuOpen ? 0 : -1}
+                      className={`group relative min-h-[44px] px-3.5 rounded-[14px] flex items-center justify-between transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)] ${
+                        isActive
+                          ? 'text-[var(--island-accent)] bg-[var(--island-accent-soft)]'
+                          : 'text-[var(--island-text)] hover:bg-[var(--island-hover)]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-3 min-w-0">
+                        <span
+                          className={`font-mono text-[11px] tabular-nums tracking-[0.04em] transition-colors duration-150 ${
+                            isActive
+                              ? 'text-[var(--island-accent)]'
+                              : 'text-[var(--island-text-muted)] group-hover:text-[var(--island-text-secondary)]'
+                          }`}
+                        >
+                          {item.index}
+                        </span>
+                        <span className="text-[15px] font-medium whitespace-nowrap">
+                          {item.label}
+                        </span>
                       </span>
-                    )}
-                  </a>
+
+                      <span className="inline-flex items-center gap-1.5 shrink-0">
+                        {isActive && (
+                          <span className="text-[11px] font-mono text-[var(--island-accent)] tracking-[0.02em]">
+                            Current
+                          </span>
+                        )}
+                        <ArrowUpRight
+                          aria-hidden="true"
+                          className={`w-4 h-4 transition-transform duration-200 ${
+                            isActive
+                              ? 'text-[var(--island-accent)]'
+                              : 'text-[var(--island-text-muted)] opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5'
+                          }`}
+                        />
+                      </span>
+                    </a>
+                  </motion.li>
                 );
               })}
+            </motion.ul>
 
-              <div className="pt-2 mt-2 theme-border-t">
-                <a
-                  href="#quiz"
-                  onClick={(e) => handleAnchorClick(e, 'quiz')}
-                  className="min-h-[44px] px-4 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-on-primary)] text-[14px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
-                >
-                  <span>Take the Fan Quiz</span>
-                  <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                </a>
-              </div>
-            </motion.nav>
-          )}
-        </AnimatePresence>
+            <motion.div
+              variants={FOOTER_CTA_VARIANTS}
+              className="mt-2 pt-2.5 border-t border-[var(--island-divider)]"
+            >
+              <BlobButton
+                href="#quiz"
+                variant="island-primary"
+                radius="16px"
+                onClick={(e) => handleAnchorClick(e, 'quiz')}
+                tabIndex={menuOpen ? 0 : -1}
+                className="w-full min-h-[46px] px-4 text-[14px] font-semibold whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)]"
+              >
+                <span>Take the Fan Quiz</span>
+                <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </BlobButton>
+            </motion.div>
+          </motion.nav>
+        </motion.div>
       </header>
 
-      {/* Mobile Backdrop */}
+      {/* Smooth Frosted Backdrop */}
       <AnimatePresence>
-        {mobileMenuOpen && (
+        {menuOpen && (
           <motion.div
+            key="dynamic-island-backdrop"
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            onClick={() => setMobileMenuOpen(false)}
+            animate={{
+              opacity: 1,
+              transition: {
+                duration: prefersReducedMotion ? 0.1 : 0.28,
+                ease: [0.22, 1, 0.36, 1],
+              },
+            }}
+            exit={{
+              opacity: 0,
+              transition: {
+                duration: prefersReducedMotion ? 0.1 : 0.22,
+                ease: [0.22, 1, 0.36, 1],
+              },
+            }}
+            onClick={() => setMenuOpen(false)}
             aria-hidden="true"
-            className="md:hidden fixed inset-0 z-40 bg-black/45"
+            className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[4px]"
           />
         )}
       </AnimatePresence>
 
-      {/* Navbar Spacer */}
+      {/* Spacer pinned to collapsed floating pill footprint */}
       <div
         aria-hidden="true"
         className="w-full shrink-0"
-        style={{ height: 'var(--nav-height, 68px)' }}
+        style={{ height: 'var(--nav-height, 72px)' }}
       />
     </>
   );

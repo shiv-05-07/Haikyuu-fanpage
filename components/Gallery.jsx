@@ -5,8 +5,8 @@ import {
   useState,
   useRef,
   useEffect,
-  useLayoutEffect,
   useCallback,
+  useId,
   useSyncExternalStore,
   memo,
 } from 'react';
@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import DecodedImage from './DecodedImage';
+import BlobButton from './BlobButton';
 import {
   ScrollReveal,
   HeadingReveal,
@@ -63,48 +64,75 @@ function useIsMobileViewport() {
   );
 }
 
-const useIsoLayoutEffect =
-  typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+function useTypewriter(text, { startDelay = 880, disabled = false } = {}) {
+  const [typedCount, setTypedCount] = useState(() =>
+    disabled ? text.length : 0
+  );
+  const [showCaret, setShowCaret] = useState(() => !disabled);
+  const timersRef = useRef({ step: null, caret: null });
 
-// Stage 3.6 Lightbox Choreography Timing Constants
-const LIGHTBOX_EASE_CSS = 'cubic-bezier(0.22, 1, 0.36, 1)';
-const STEP1_ZOOM_MS = 420;
-const STEP2_EXPAND_BG_MS = 420;
-const STEP3_LIFT_MS = 280;
-const STEP4_TYPE_DELAY_MS = 80;
-const SWITCH_META_FADE_MS = 160;
-const SWITCH_CROSSFADE_MS = 290;
-const CARET_LINGER_MS = 350;
-const CARET_FADE_MS = 280;
+  const clearTimers = useCallback(() => {
+    if (timersRef.current.step !== null) {
+      window.clearTimeout(timersRef.current.step);
+      timersRef.current.step = null;
+    }
+    if (timersRef.current.caret !== null) {
+      window.clearTimeout(timersRef.current.caret);
+      timersRef.current.caret = null;
+    }
+  }, []);
 
-// Longest description across archive plates reserves modal height to eliminate layout jump
-const LONGEST_GALLERY_DESCRIPTION = GALLERY_ITEMS.reduce(
-  (longest, entry) =>
-    entry.description.length > longest.length ? entry.description : longest,
-  ''
-);
+  const instantFinish = useCallback(() => {
+    clearTimers();
+    setTypedCount(text.length);
+    setShowCaret(false);
+  }, [clearTimers, text.length]);
 
-function getTypeCharDelay(length, minTotalMs = 1100, maxTotalMs = 1550) {
-  const safeLen = Math.max(1, length);
-  const target = Math.min(maxTotalMs, Math.max(minTotalMs, safeLen * 16));
-  return Math.min(24, Math.max(14, Math.round(target / safeLen)));
-}
+  useEffect(() => {
+    if (disabled) {
+      clearTimers();
+      return undefined;
+    }
 
-function getEraseStep(length) {
-  // Dynamic backspace cadence targeting ~280ms–420ms total regardless of text length
-  if (length <= 24) return { charsPerTick: 1, delayMs: 14 };
-  if (length <= 56) return { charsPerTick: 2, delayMs: 14 };
-  if (length <= 90) return { charsPerTick: 3, delayMs: 13 };
-  return { charsPerTick: 4, delayMs: 12 };
-}
+    const totalLen = text.length;
+    if (totalLen === 0) return undefined;
 
-function getPhaseClipPath(phase, isMobile) {
-  if (phase === 'zooming' || phase === 'closed') {
-    return isMobile
-      ? 'inset(0% 0% 100% 0% round 0px 0px 16px 16px)'
-      : 'inset(0% 100% 0% 0% round 0px 16px 16px 0px)';
-  }
-  return 'inset(0% 0% 0% 0% round 0px 16px 16px 0px)';
+    // Clamp per-char cadence to 12–26ms targeting ~1.3s–2.0s total duration
+    const charDelay = Math.min(
+      26,
+      Math.max(12, Math.round(1600 / Math.max(1, totalLen)))
+    );
+
+    let index = 0;
+    const tick = () => {
+      index += 1;
+      setTypedCount(index);
+      if (index < totalLen) {
+        timersRef.current.step = window.setTimeout(tick, charDelay);
+      } else {
+        timersRef.current.step = null;
+        timersRef.current.caret = window.setTimeout(() => {
+          setShowCaret(false);
+          timersRef.current.caret = null;
+        }, 400);
+      }
+    };
+
+    timersRef.current.step = window.setTimeout(tick, startDelay);
+
+    return clearTimers;
+  }, [text, startDelay, disabled, clearTimers]);
+
+  const effectiveTyped = disabled ? text : text.slice(0, typedCount);
+  const isComplete = disabled || typedCount >= text.length;
+  const effectiveCaret = !disabled && showCaret;
+
+  return {
+    typedText: effectiveTyped,
+    isComplete,
+    showCaret: effectiveCaret,
+    instantFinish,
+  };
 }
 
 const PrintedArtworkFrame = memo(function PrintedArtworkFrame({
@@ -231,18 +259,23 @@ function SheetEditorialBlock({
             ease: PRINT_EASE,
           }}
         >
-          <div className="mt-3 sm:mt-4 lg:mt-5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-            <button
+          <p className="text-[var(--text-secondary)] text-[12.5px] sm:text-sm lg:text-[15px] leading-[1.5] sm:leading-[1.62] max-w-[44ch]">
+            {item.description}
+          </p>
+
+          <div className="mt-2.5 sm:mt-4 lg:mt-6 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            <BlobButton
               type="button"
+              variant="secondary"
               onClick={(e) => onInspect(item, e.currentTarget)}
-              className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[44px] px-4 py-2 rounded-full theme-control text-xs font-semibold active:scale-[0.97] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+              className="min-h-[42px] sm:min-h-[44px] px-5 py-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
             >
               <Maximize2
-                className="w-3.5 h-3.5 text-[var(--accent-primary)]"
+                className="w-3.5 h-3.5 text-[var(--accent-primary)] blob-icon-accent"
                 aria-hidden="true"
               />
               <span>Inspect Print</span>
-            </button>
+            </BlobButton>
 
             {closingColophon && (
               <div className="flex items-center gap-1.5 text-xs font-mono text-[var(--text-muted)]">
@@ -440,18 +473,22 @@ function MemorySheet({
                     </h3>
                   </div>
 
-                  <div className="lg:col-span-6 flex items-center justify-start lg:justify-end">
-                    <button
+                  <div className="lg:col-span-6 flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-center lg:items-start xl:items-center justify-between gap-2 sm:gap-3">
+                    <p className="text-[var(--text-secondary)] text-[12.5px] sm:text-sm leading-[1.5] sm:leading-[1.6] max-w-[40ch]">
+                      {item.description}
+                    </p>
+                    <BlobButton
                       type="button"
+                      variant="secondary"
                       onClick={(e) => onInspect(item, e.currentTarget)}
-                      className="inline-flex items-center gap-2 min-h-[40px] sm:min-h-[44px] px-4 py-2 rounded-full theme-control text-xs font-semibold active:scale-[0.97] cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                      className="min-h-[42px] sm:min-h-[44px] px-5 py-2 text-xs font-semibold shrink-0 self-start focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                     >
                       <Maximize2
-                        className="w-3.5 h-3.5 text-[var(--accent-primary)]"
+                        className="w-3.5 h-3.5 text-[var(--accent-primary)] blob-icon-accent"
                         aria-hidden="true"
                       />
                       <span>Inspect Print</span>
-                    </button>
+                    </BlobButton>
                   </div>
                 </div>
               </div>
@@ -464,432 +501,56 @@ function MemorySheet({
 }
 
 function LightboxStage({
-  targetItem,
-  originRect,
+  item,
+  index,
+  totalItems,
   prefersReducedMotion,
   isMobile,
-  cancelRef,
-  switchRef,
   onPrev,
   onNext,
   onClose,
 }) {
-  // Explicit phase state machine:
-  // 'closed' | 'zooming' | 'expanding-bg' | 'lifting' | 'typing' | 'idle' | 'switching-erase' | 'switching-type'
-  const [phase, setPhase] = useState(() =>
-    prefersReducedMotion ? 'idle' : 'zooming'
-  );
-  // Displayed metadata lags during 'switching-erase' so header swaps only once text reaches ""
-  const [metaItem, setMetaItem] = useState(targetItem);
-  const [metaVisible, setMetaVisible] = useState(true);
-  // Crossfade stack inside the stationary lifted artwork frame
-  const [artworkState, setArtworkState] = useState(() => ({
-    current: targetItem,
-    previous: null,
-    activeId: targetItem.id,
-  }));
-  // Description typewriter/backspace string (matching Frames 7–8 of the screen recording)
-  const [displayedText, setDisplayedText] = useState(() =>
-    prefersReducedMotion ? targetItem.description : ''
-  );
-  const [caretMode, setCaretMode] = useState('hidden'); // 'hidden' | 'blink' | 'fade'
-
-  const stageRef = useRef(null);
-  const frameWrapperRef = useRef(null);
+  const rawId = useId();
+  const maskId = `ko-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const [koDone, setKoDone] = useState(prefersReducedMotion);
   const touchStartXRef = useRef(null);
   const touchStartYRef = useRef(null);
 
-  const hasMountedRef = useRef(false);
-  const displayedTextRef = useRef(displayedText);
-  const targetItemRef = useRef(targetItem);
-  const phaseRef = useRef(phase);
-  const isCancelledRef = useRef(false);
-  const handlesRef = useRef({ timeouts: new Set(), rafs: new Set() });
-
-  useEffect(() => {
-    displayedTextRef.current = displayedText;
-  }, [displayedText]);
-
-  useEffect(() => {
-    targetItemRef.current = targetItem;
-  }, [targetItem]);
-
-  useEffect(() => {
-    phaseRef.current = phase;
-  }, [phase]);
-
-  const clearAllHandles = useCallback(() => {
-    handlesRef.current.timeouts.forEach((id) => window.clearTimeout(id));
-    handlesRef.current.timeouts.clear();
-    handlesRef.current.rafs.forEach((id) => window.cancelAnimationFrame(id));
-    handlesRef.current.rafs.clear();
-  }, []);
-
-  const scheduleTimeout = useCallback((fn, delay) => {
-    const id = window.setTimeout(() => {
-      handlesRef.current.timeouts.delete(id);
-      if (!isCancelledRef.current) fn();
-    }, delay);
-    handlesRef.current.timeouts.add(id);
-    return id;
-  }, []);
-
-  const scheduleRaf = useCallback((fn) => {
-    const id = window.requestAnimationFrame(() => {
-      handlesRef.current.rafs.delete(id);
-      if (!isCancelledRef.current) fn();
-    });
-    handlesRef.current.rafs.add(id);
-    return id;
-  }, []);
-
-  // Expose instant cancellation to Gallery.closeViewer() so timers stop before exit fade
-  useEffect(() => {
-    if (!cancelRef) return undefined;
-    cancelRef.current = () => {
-      isCancelledRef.current = true;
-      clearAllHandles();
-    };
-    return () => {
-      cancelRef.current = null;
-    };
-  }, [cancelRef, clearAllHandles]);
-
-  // Ensure all timers and rAF handles are cleaned up on unmount
-  useEffect(() => {
-    isCancelledRef.current = false;
-    return () => {
-      isCancelledRef.current = true;
-      clearAllHandles();
-    };
-  }, [clearAllHandles]);
-
-  const runTypewriter = useCallback(
-    (fullText, { minTotalMs = 1100, maxTotalMs = 1550, startDelay = 0 } = {}) => {
-      const totalLen = fullText.length;
-      if (totalLen === 0) {
-        displayedTextRef.current = '';
-        setDisplayedText('');
-        setCaretMode('hidden');
-        setPhase('idle');
-        phaseRef.current = 'idle';
-        return;
-      }
-
-      const charDelay = getTypeCharDelay(totalLen, minTotalMs, maxTotalMs);
-      let cursor = 0;
-      displayedTextRef.current = '';
-      setDisplayedText('');
-      setCaretMode('blink');
-
-      const tick = () => {
-        cursor += 1;
-        const slice = fullText.slice(0, cursor);
-        displayedTextRef.current = slice;
-        setDisplayedText(slice);
-
-        if (cursor < totalLen) {
-          scheduleTimeout(tick, charDelay);
-        } else {
-          scheduleTimeout(() => {
-            setCaretMode('fade');
-            scheduleTimeout(() => {
-              setCaretMode('hidden');
-              setPhase('idle');
-              phaseRef.current = 'idle';
-            }, CARET_FADE_MS);
-          }, CARET_LINGER_MS);
-        }
-      };
-
-      if (startDelay > 0) {
-        scheduleTimeout(tick, startDelay);
-      } else {
-        tick();
-      }
-    },
-    [scheduleTimeout]
+  const { typedText, isComplete, showCaret, instantFinish } = useTypewriter(
+    item.description,
+    {
+      startDelay: 880,
+      disabled: prefersReducedMotion,
+    }
   );
 
-  // Instant tap-to-complete when user clicks description during typing
-  const handleInstantComplete = useCallback(() => {
-    const activePhase = phaseRef.current;
-    if (activePhase !== 'typing' && activePhase !== 'switching-type') return;
-    clearAllHandles();
-    const target = targetItemRef.current;
-    setMetaItem(target);
-    setMetaVisible(true);
-    displayedTextRef.current = target.description;
-    setDisplayedText(target.description);
-    setCaretMode('hidden');
-    setPhase('idle');
-    phaseRef.current = 'idle';
-  }, [clearAllHandles]);
-
-  // Opening Sequence — strictly queued 4-beat choreography (runs once on mount)
-  useIsoLayoutEffect(() => {
-    if (hasMountedRef.current) return undefined;
-    hasMountedRef.current = true;
-
-    const frameEl = frameWrapperRef.current;
-    if (prefersReducedMotion) {
-      if (frameEl) {
-        frameEl.style.transition = 'none';
-        frameEl.style.transform = 'translate3d(0px, 0px, 0px) scale(1)';
-      }
-      return undefined;
-    }
-
-    // Beat 1: Measure inverse FLIP transform from clicked card's artwork container
-    // and centered max-width showcase transform before the card shell emerges
-    const stageEl = stageRef.current;
-    let initialTransform = 'translate3d(0px, 0px, 0px) scale(0.86)';
-    let expandedTransform = 'translate3d(0px, 0px, 0px) scale(1)';
-
-    if (frameEl) {
-      const targetRect = frameEl.getBoundingClientRect();
-      if (targetRect.width > 8 && targetRect.height > 8) {
-        if (originRect && originRect.width > 8 && originRect.height > 8) {
-          const dx =
-            originRect.left +
-            originRect.width / 2 -
-            (targetRect.left + targetRect.width / 2);
-          const dy =
-            originRect.top +
-            originRect.height / 2 -
-            (targetRect.top + targetRect.height / 2);
-          const scale = Math.max(
-            0.25,
-            Math.min(1.6, originRect.width / targetRect.width)
-          );
-          initialTransform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0px) scale(${scale.toFixed(4)})`;
-        }
-
-        // Enlarge smoothly to centered near-max viewport/stage width on Step 1
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        const stageRect = stageEl ? stageEl.getBoundingClientRect() : null;
-        const centerX = isMobile
-          ? vw / 2
-          : stageRect
-          ? stageRect.left + stageRect.width / 2
-          : vw / 2;
-        const centerY = vh / 2;
-        const tx = centerX - (targetRect.left + targetRect.width / 2);
-        const ty = centerY - (targetRect.top + targetRect.height / 2);
-        const maxW = Math.min(
-          vw - (isMobile ? 24 : 64),
-          stageRect ? stageRect.width : vw - 64
-        );
-        const maxH = vh - (isMobile ? 104 : 64);
-        const expandScale = Math.max(
-          1,
-          Math.min(1.42, maxW / targetRect.width, maxH / targetRect.height)
-        );
-        expandedTransform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0px) scale(${expandScale.toFixed(4)})`;
-      }
-    }
-
-    // Paint frame at the exact origin rect with no transition before zooming in
-    if (frameEl) {
-      frameEl.style.transition = 'none';
-      frameEl.style.transform = initialTransform;
-      void frameEl.offsetWidth;
-    }
-
-    // Kick off Beat 1 on the next compositor frame: enlarge to centered max showcase
-    scheduleRaf(() => {
-      if (frameEl) {
-        frameEl.style.transition = `transform ${STEP1_ZOOM_MS}ms ${LIGHTBOX_EASE_CSS}`;
-        frameEl.style.transform = expandedTransform;
-      }
-
-      // Beat 2: Strictly after Beat 1 finishes -> glide image to slot while card shell emerges behind it
-      scheduleTimeout(() => {
-        setPhase('expanding-bg');
-        phaseRef.current = 'expanding-bg';
-        if (frameEl) {
-          frameEl.style.transition = `transform ${STEP2_EXPAND_BG_MS}ms ${LIGHTBOX_EASE_CSS}`;
-          frameEl.style.transform = 'translate3d(0px, 0px, 0px) scale(1)';
-        }
-
-        // Beat 3: Strictly after Beat 2 finishes -> artwork frame lifts up with halo
-        scheduleTimeout(() => {
-          setPhase('lifting');
-          phaseRef.current = 'lifting';
-          if (frameEl) {
-            frameEl.style.transition = `transform ${STEP3_LIFT_MS}ms ${LIGHTBOX_EASE_CSS}`;
-            frameEl.style.transform =
-              'translate3d(0px, -8px, 0px) scale(1.018)';
-          }
-
-          // Beat 4: Strictly after Beat 3 settles -> type description only (header already slid down with panel)
-          scheduleTimeout(() => {
-            setPhase('typing');
-            phaseRef.current = 'typing';
-            runTypewriter(targetItemRef.current.description, {
-              minTotalMs: 1120,
-              maxTotalMs: 1580,
-              startDelay: STEP4_TYPE_DELAY_MS,
-            });
-          }, STEP3_LIFT_MS);
-        }, STEP2_EXPAND_BG_MS);
-      }, STEP1_ZOOM_MS);
-    });
-
-    return undefined;
-  }, [
-    isMobile,
-    originRect,
-    prefersReducedMotion,
-    runTypewriter,
-    scheduleRaf,
-    scheduleTimeout,
-  ]);
-
-  // Prev/Next Plate Switch — strictly event-driven via switchRef (zero setState-in-effect)
-  const switchToPlate = useCallback(
-    (nextItem) => {
-      if (!nextItem || nextItem.id === targetItemRef.current.id) return;
-      targetItemRef.current = nextItem;
-
-      // Immediately cancel any pending opening/typing/erase timers (rapid-click resilience)
-      clearAllHandles();
-
-      // Ensure lifted frame stays strictly stationary if a switch arrives during opening
-      const frameEl = frameWrapperRef.current;
-      if (!prefersReducedMotion && frameEl) {
-        const p = phaseRef.current;
-        if (p === 'zooming' || p === 'expanding-bg' || p === 'lifting') {
-          frameEl.style.transition = `transform ${STEP3_LIFT_MS}ms ${LIGHTBOX_EASE_CSS}`;
-          frameEl.style.transform = 'translate3d(0px, -8px, 0px) scale(1.018)';
-        }
-      }
-
-      if (prefersReducedMotion) {
-        setArtworkState({
-          current: nextItem,
-          previous: null,
-          activeId: nextItem.id,
-        });
-        setMetaItem(nextItem);
-        setMetaVisible(true);
-        displayedTextRef.current = nextItem.description;
-        setDisplayedText(nextItem.description);
-        setCaretMode('hidden');
-        setPhase('idle');
-        phaseRef.current = 'idle';
-        return;
-      }
-
-      // Artwork crossfade inside the stationary, already-lifted frame
-      setArtworkState((prev) => ({
-        current: nextItem,
-        previous: prev.current.id !== nextItem.id ? prev.current : prev.previous,
-        activeId: prev.current.id,
-      }));
-      scheduleRaf(() => {
-        setArtworkState((prev) => ({
-          ...prev,
-          activeId: nextItem.id,
-        }));
-      });
-      scheduleTimeout(() => {
-        setArtworkState((prev) =>
-          prev.current.id === nextItem.id ? { ...prev, previous: null } : prev
-        );
-      }, SWITCH_CROSSFADE_MS + 40);
-
-      // Phase 2: Swap header cleanly and type new description
-      const startTypeNew = () => {
-        setPhase('switching-type');
-        phaseRef.current = 'switching-type';
-        setMetaItem(nextItem);
-        setMetaVisible(false);
-        scheduleRaf(() => {
-          setMetaVisible(true);
-        });
-        runTypewriter(nextItem.description, {
-          minTotalMs: 1020,
-          maxTotalMs: 1480,
-          startDelay: SWITCH_META_FADE_MS,
-        });
-      };
-
-      // Phase 1: Animated backspace deletion of currently visible description down to ""
-      const startingText = displayedTextRef.current;
-      if (startingText.length === 0) {
-        startTypeNew();
-        return;
-      }
-
-      setPhase('switching-erase');
-      phaseRef.current = 'switching-erase';
-      setCaretMode('blink');
-
-      const { charsPerTick, delayMs } = getEraseStep(startingText.length);
-      let remaining = startingText;
-
-      const eraseTick = () => {
-        const nextLen = Math.max(0, remaining.length - charsPerTick);
-        remaining = remaining.slice(0, nextLen);
-        displayedTextRef.current = remaining;
-        setDisplayedText(remaining);
-
-        if (nextLen > 0) {
-          scheduleTimeout(eraseTick, delayMs);
-        } else {
-          // Phase 2 starts ONLY after deletion reaches ""
-          startTypeNew();
-        }
-      };
-
-      scheduleTimeout(eraseTick, delayMs);
-    },
-    [
-      prefersReducedMotion,
-      clearAllHandles,
-      runTypewriter,
-      scheduleRaf,
-      scheduleTimeout,
-    ]
-  );
-
+  // Safety fallback so knockout overlay always unmounts cleanly even if tab is backgrounded
   useEffect(() => {
-    if (!switchRef) return undefined;
-    switchRef.current = switchToPlate;
-    return () => {
-      switchRef.current = null;
-    };
-  }, [switchRef, switchToPlate]);
+    if (prefersReducedMotion || koDone) return undefined;
+    const timer = window.setTimeout(() => {
+      setKoDone(true);
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [prefersReducedMotion, koDone]);
 
-  const isBgVisible = phase !== 'closed' && phase !== 'zooming';
-  const isLifted =
-    phase === 'lifting' ||
-    phase === 'typing' ||
-    phase === 'idle' ||
-    phase === 'switching-erase' ||
-    phase === 'switching-type';
-  const isTypingActive = phase === 'typing' || phase === 'switching-type';
-  const metaIndex = GALLERY_ITEMS.findIndex((i) => i.id === metaItem.id);
-  const totalItems = GALLERY_ITEMS.length;
-
-  const panelTransform = isBgVisible
-    ? 'translate3d(0px, 0px, 0px)'
-    : isMobile
-    ? 'translate3d(0px, -44px, 0px)'
-    : 'translate3d(-44px, 0px, 0px)';
+  const showKnockout = !prefersReducedMotion && !koDone;
 
   return (
     <div
-      ref={stageRef}
       onClick={(e) => e.stopPropagation()}
-      className="relative w-full max-w-5xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col md:flex-row items-stretch justify-center"
+      className="relative w-full max-w-5xl max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col md:flex-row items-stretch justify-center"
     >
-      {/* Artwork Frame Layer (z-20 so card shell slides cleanly out from behind) */}
-      <div className="relative z-20 flex-1 min-w-0 min-h-0 flex items-center justify-center">
+      {/* Beat 1 + Print Artwork Frame (sits above card slide-out at z-20) */}
+      <div className="relative flex-1 min-w-0 min-h-0 flex items-center justify-center">
+        {/* Ambient radial glow blooming behind print frame and card */}
+        {!prefersReducedMotion && (
+          <div
+            aria-hidden="true"
+            className="print-lightbox-glow absolute -inset-5 sm:-inset-8 z-0 rounded-3xl pointer-events-none"
+          />
+        )}
+
         <div
-          ref={frameWrapperRef}
           onTouchStart={(e) => {
             if (!e.touches?.length) return;
             touchStartXRef.current = e.touches[0].clientX;
@@ -912,180 +573,149 @@ function LightboxStage({
               else onPrev();
             }
           }}
-          className="relative w-full h-[52dvh] sm:h-[54dvh] md:h-[min(74dvh,640px)] max-h-[56dvh] md:max-h-[80dvh] min-h-[280px] flex items-center justify-center"
-          style={{
-            transformOrigin: 'center center',
-            willChange: prefersReducedMotion ? 'auto' : 'transform',
-          }}
+          className="relative z-20 w-full h-full min-h-[220px] max-h-[54dvh] md:max-h-[78dvh] bg-[var(--gallery-lightbox-frame)] theme-border rounded-t-2xl md:rounded-l-2xl md:rounded-tr-none overflow-hidden shadow-[0_24px_64px_rgba(0,0,0,0.42)] flex items-center justify-center p-2 sm:p-5"
         >
-          {/* Ambient radial glow layer (strictly opacity-animated on Step 3 lift) */}
-          <div
-            aria-hidden="true"
-            className="print-lightbox-glow absolute -inset-4 sm:-inset-7 rounded-3xl pointer-events-none"
-            style={{
-              opacity: isLifted ? 0.85 : 0,
-              transform: isLifted ? 'scale(1)' : 'scale(0.92)',
+          {/* Beat 1: Subtle scale settle (1.12 -> 1.0) */}
+          <motion.div
+            initial={prefersReducedMotion ? false : { scale: 1.12 }}
+            animate={{ scale: 1 }}
+            transition={{
+              duration: prefersReducedMotion ? 0 : 0.72,
+              ease: PRINT_EASE,
             }}
-          />
+            className="w-full h-full flex items-center justify-center"
+          >
+            <DecodedImage
+              src={item.image}
+              alt={`${item.title} — ${item.category}`}
+              width={item.width}
+              height={item.height}
+              className="max-w-full max-h-[50dvh] md:max-h-[72dvh] w-auto h-auto object-contain object-center select-none"
+            />
+          </motion.div>
 
-          {/* Dedicated elevated shadow layer (strictly opacity-animated, casts onto panel below) */}
-          <div
-            aria-hidden="true"
-            className="print-lightbox-lift-shadow absolute inset-0 rounded-t-2xl md:rounded-l-2xl md:rounded-tr-none pointer-events-none"
-            style={{ opacity: isLifted ? 1 : 0 }}
-          />
-
-          {/* Stationary overflow-hidden print container */}
-          <div className="relative z-10 w-full h-full bg-[var(--gallery-lightbox-frame)] theme-border rounded-t-2xl md:rounded-l-2xl md:rounded-tr-none overflow-hidden print-lightbox-base-shadow">
-            {/* Previous artwork layer fades smoothly underneath during switch */}
-            {artworkState.previous && (
-              <div
-                key={`prev-${artworkState.previous.id}`}
-                aria-hidden="true"
-                className="absolute inset-0 flex items-center justify-center p-2 sm:p-5 pointer-events-none"
-                style={{
-                  opacity:
-                    artworkState.activeId === artworkState.current.id ? 0 : 1,
-                  transition: prefersReducedMotion
-                    ? 'none'
-                    : `opacity ${SWITCH_CROSSFADE_MS}ms ${LIGHTBOX_EASE_CSS}`,
-                }}
-              >
-                <DecodedImage
-                  src={artworkState.previous.image}
-                  alt=""
-                  width={artworkState.previous.width}
-                  height={artworkState.previous.height}
-                  className="max-w-full max-h-full w-auto h-auto object-contain object-center select-none"
-                />
-              </div>
-            )}
-
-            {/* Current artwork layer fades cleanly in inside the stationary frame */}
+          {/* Beat 1: Inline SVG Text Knockout mask zooming from the dead-center stem of "I" */}
+          {showKnockout && (
             <div
-              key={`curr-${artworkState.current.id}`}
-              className="absolute inset-0 flex items-center justify-center p-2 sm:p-5"
-              style={{
-                opacity:
-                  artworkState.activeId === artworkState.current.id ? 1 : 0,
-                transition:
-                  prefersReducedMotion || !artworkState.previous
-                    ? 'none'
-                    : `opacity ${SWITCH_CROSSFADE_MS}ms ${LIGHTBOX_EASE_CSS}`,
+              aria-hidden="true"
+              onAnimationEnd={(e) => {
+                if (e.target === e.currentTarget) setKoDone(true);
               }}
+              className="ko-overlay absolute inset-0 z-30 pointer-events-none"
             >
-              <DecodedImage
-                src={artworkState.current.image}
-                alt={`${artworkState.current.title} — ${artworkState.current.category}`}
-                width={artworkState.current.width}
-                height={artworkState.current.height}
-                className="max-w-full max-h-full w-auto h-auto object-contain object-center select-none"
-              />
+              <svg
+                viewBox="0 0 1000 700"
+                preserveAspectRatio="xMidYMid slice"
+                className="w-full h-full block"
+              >
+                <defs>
+                  <mask id={maskId}>
+                    <rect x="0" y="0" width="1000" height="700" fill="#ffffff" />
+                    <g className="ko-mask-group">
+                      <text
+                        x="500"
+                        y="350"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fill="#000000"
+                        fontFamily="var(--font-display)"
+                        fontWeight="800"
+                        fontSize="240"
+                        letterSpacing="0.01em"
+                      >
+                        PRINT
+                      </text>
+                    </g>
+                  </mask>
+                </defs>
+                <rect
+                  x="0"
+                  y="0"
+                  width="1000"
+                  height="700"
+                  fill="var(--gallery-ko-surface)"
+                  mask={`url(#${maskId})`}
+                />
+              </svg>
             </div>
-          </div>
+          )}
         </div>
       </div>
 
-      {/* Archival Card Background Shell (z-10, slides down out from behind image in Step 2 with header/title/footer ready, then stays 100% stationary) */}
-      <div
-        className="relative z-10 shrink-0 md:w-[330px] lg:w-[370px] flex -mt-px md:mt-0 md:-ml-px bg-[var(--gallery-lightbox-panel)] theme-border rounded-b-2xl md:rounded-bl-none md:rounded-r-2xl shadow-[0_24px_64px_rgba(0,0,0,0.28)]"
-        style={{
-          opacity: isBgVisible ? 1 : 0,
-          transform: panelTransform,
-          clipPath: prefersReducedMotion
-            ? 'none'
-            : getPhaseClipPath(phase, isMobile),
-          pointerEvents: isBgVisible ? 'auto' : 'none',
-          willChange: prefersReducedMotion
-            ? 'auto'
-            : 'transform, opacity, clip-path',
-          transition: prefersReducedMotion
-            ? 'none'
-            : `transform ${STEP2_EXPAND_BG_MS}ms ${LIGHTBOX_EASE_CSS}, opacity ${STEP2_EXPAND_BG_MS - 40}ms ${LIGHTBOX_EASE_CSS}, clip-path ${STEP2_EXPAND_BG_MS}ms ${LIGHTBOX_EASE_CSS}`,
-        }}
-      >
-        <div className="w-full p-4 pt-5 sm:p-6 flex flex-col justify-between gap-4 modal-scroll-region overflow-y-auto max-h-[42dvh] md:max-h-[80dvh]">
+      {/* Beat 2: Archival info panel emerges cleanly from behind the print frame (z-10) */}
+      <div className="relative z-10 overflow-hidden shrink-0 md:w-[330px] lg:w-[370px] flex -mt-px md:mt-0 md:-ml-px rounded-b-2xl md:rounded-bl-none md:rounded-r-2xl">
+        <motion.div
+          initial={
+            prefersReducedMotion
+              ? false
+              : isMobile
+              ? { y: -44, opacity: 0 }
+              : { x: '-100%', opacity: 0 }
+          }
+          animate={{ x: 0, y: 0, opacity: 1 }}
+          transition={{
+            duration: prefersReducedMotion ? 0 : 0.48,
+            delay: prefersReducedMotion ? 0 : 0.46,
+            ease: PRINT_EASE,
+          }}
+          className="w-full bg-[var(--gallery-lightbox-panel)] theme-border rounded-b-2xl md:rounded-bl-none md:rounded-r-2xl shadow-[0_24px_64px_rgba(0,0,0,0.3)] p-4 sm:p-6 flex flex-col justify-between gap-4 modal-scroll-region overflow-y-auto max-h-[38dvh] md:max-h-[78dvh]"
+        >
           <div className="min-w-0">
-            {/* Metadata & Title — emerge together with the panel (subtle swap only on Prev/Next) */}
-            <div
-              style={{
-                opacity: metaVisible ? 1 : 0,
-                transition: prefersReducedMotion
-                  ? 'none'
-                  : `opacity ${SWITCH_META_FADE_MS}ms ${LIGHTBOX_EASE_CSS}`,
-              }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 theme-border-b">
-                <div className="flex items-center gap-2 text-xs font-medium">
-                  <span className="font-mono text-[var(--accent-primary)] tabular-nums">
-                    {metaItem.refNumber}
-                  </span>
-                  <span aria-hidden="true" className="text-[var(--text-muted)]">
-                    ·
-                  </span>
-                  <span className="text-[var(--text-primary)]">
-                    {metaItem.category}
-                  </span>
-                </div>
-                <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                  {String(Math.max(0, metaIndex) + 1).padStart(2, '0')} /{' '}
-                  {String(totalItems).padStart(2, '0')}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 theme-border-b">
+              <div className="flex items-center gap-2 text-xs font-medium">
+                <span className="font-mono text-[var(--accent-primary)] tabular-nums">
+                  {item.refNumber}
+                </span>
+                <span aria-hidden="true" className="text-[var(--text-muted)]">
+                  ·
+                </span>
+                <span className="text-[var(--text-primary)]">
+                  {item.category}
                 </span>
               </div>
-
-              <h3
-                id="lightbox-title"
-                className="font-display text-2xl sm:text-3xl text-[var(--text-primary)] leading-[1.05] text-balance mb-2.5 sm:mb-3"
-              >
-                {metaItem.title}
-              </h3>
+              <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                {String(index + 1).padStart(2, '0')} /{' '}
+                {String(totalItems).padStart(2, '0')}
+              </span>
             </div>
 
-            {/* Typewriter / Backspace Description — reserved height prevents any layout jump */}
+            <h3
+              id="lightbox-title"
+              className="font-display text-2xl sm:text-3xl text-[var(--text-primary)] leading-[1.05] text-balance mb-2.5 sm:mb-3"
+            >
+              {item.title}
+            </h3>
+
+            {/* Beat 3: Zero-shift typewriter description reveal with tap-to-complete */}
             <div
-              onClick={isTypingActive ? handleInstantComplete : undefined}
-              title={
-                isTypingActive ? 'Tap or click to reveal full note' : undefined
-              }
+              onClick={!isComplete ? instantFinish : undefined}
+              title={!isComplete ? 'Tap or click to reveal full note' : undefined}
               className={`relative text-[var(--text-secondary)] text-xs sm:text-sm leading-[1.62] ${
-                isTypingActive ? 'cursor-pointer select-text' : ''
+                !isComplete ? 'cursor-pointer select-text' : ''
               }`}
             >
-              <span className="sr-only">{targetItem.description}</span>
+              <span className="sr-only">{item.description}</span>
               <span aria-hidden="true" className="invisible block">
-                {LONGEST_GALLERY_DESCRIPTION}
+                {item.description}
               </span>
               <span aria-hidden="true" className="absolute inset-0 block">
-                {displayedText}
-                {caretMode !== 'hidden' && (
+                {typedText}
+                {showCaret && (
                   <span
                     aria-hidden="true"
-                    className={`inline-block w-[2px] h-[0.98em] ml-[2px] -mb-[0.12em] bg-[var(--accent-primary)] align-baseline ${
-                      caretMode === 'fade'
-                        ? 'typewriter-caret-fade'
-                        : 'typewriter-caret'
-                    }`}
+                    className="typewriter-caret inline-block w-[2px] h-[0.98em] ml-[2px] -mb-[0.12em] bg-[var(--accent-primary)] align-baseline"
                   />
                 )}
               </span>
             </div>
 
-            <div
-              className="mt-4 pt-3 theme-border-t flex items-center gap-2 text-[11px] font-mono text-[var(--text-muted)]"
-              style={{
-                opacity: metaVisible ? 1 : 0,
-                transition: prefersReducedMotion
-                  ? 'none'
-                  : `opacity ${SWITCH_META_FADE_MS}ms ${LIGHTBOX_EASE_CSS}`,
-              }}
-            >
-              <span>{metaItem.archiveCode}</span>
+            <div className="mt-4 pt-3 theme-border-t flex items-center gap-2 text-[11px] font-mono text-[var(--text-muted)]">
+              <span>{item.archiveCode}</span>
               <span aria-hidden="true">·</span>
               <span>Karasuno Archive</span>
             </div>
           </div>
 
-          {/* Stationary Navigation & Close Footer (never fades or replays on Prev/Next) */}
           <div className="flex items-center justify-between gap-2 pt-1 shrink-0">
             <div className="flex items-center gap-2">
               <button
@@ -1114,7 +744,7 @@ function LightboxStage({
               Close
             </button>
           </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );
@@ -1123,7 +753,6 @@ function LightboxStage({
 export default function Gallery() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [activeImage, setActiveImage] = useState(null);
-  const [originRect, setOriginRect] = useState(null);
   const isClient = useSyncExternalStore(
     subscribeNoop,
     getClientTrue,
@@ -1139,9 +768,6 @@ export default function Gallery() {
   const scrimNodesRef = useRef([]);
   const closeButtonRef = useRef(null);
   const lastTriggerRef = useRef(null);
-  const lightboxCancelRef = useRef(null);
-  const lightboxSwitchRef = useRef(null);
-  const activeImageRef = useRef(null);
 
   const totalItems = GALLERY_ITEMS.length;
 
@@ -1329,35 +955,11 @@ export default function Gallery() {
 
   const openViewer = useCallback((item, triggerEl) => {
     lastTriggerRef.current = triggerEl || document.activeElement;
-    // Measure the clicked plate's already-visible artwork container BEFORE opening the portal
-    const itemIdx = GALLERY_ITEMS.findIndex((i) => i.id === item.id);
-    const cardEl = itemIdx >= 0 ? cardNodesRef.current[itemIdx] : null;
-    const mediaEl = cardEl?.querySelector('.gallery-plate-media');
-    if (mediaEl && typeof mediaEl.getBoundingClientRect === 'function') {
-      const r = mediaEl.getBoundingClientRect();
-      if (r.width > 8 && r.height > 8) {
-        setOriginRect({
-          left: r.left,
-          top: r.top,
-          width: r.width,
-          height: r.height,
-        });
-      } else {
-        setOriginRect(null);
-      }
-    } else {
-      setOriginRect(null);
-    }
-    activeImageRef.current = item;
     setActiveImage(item);
   }, []);
 
   const closeViewer = useCallback(() => {
-    // Cancel all active animation/typewriter/erase timers immediately before exit fade
-    lightboxCancelRef.current?.();
-    activeImageRef.current = null;
     setActiveImage(null);
-    setOriginRect(null);
     requestAnimationFrame(() => {
       if (
         lastTriggerRef.current &&
@@ -1387,23 +989,19 @@ export default function Gallery() {
   }, [isLightboxOpen]);
 
   const showPrevPrint = useCallback(() => {
-    const curr = activeImageRef.current;
-    if (!curr) return;
-    const currIdx = GALLERY_ITEMS.findIndex((i) => i.id === curr.id);
-    const nextItem = GALLERY_ITEMS[(currIdx - 1 + totalItems) % totalItems];
-    activeImageRef.current = nextItem;
-    setActiveImage(nextItem);
-    lightboxSwitchRef.current?.(nextItem);
+    setActiveImage((curr) => {
+      if (!curr) return curr;
+      const currIdx = GALLERY_ITEMS.findIndex((i) => i.id === curr.id);
+      return GALLERY_ITEMS[(currIdx - 1 + totalItems) % totalItems];
+    });
   }, [totalItems]);
 
   const showNextPrint = useCallback(() => {
-    const curr = activeImageRef.current;
-    if (!curr) return;
-    const currIdx = GALLERY_ITEMS.findIndex((i) => i.id === curr.id);
-    const nextItem = GALLERY_ITEMS[(currIdx + 1) % totalItems];
-    activeImageRef.current = nextItem;
-    setActiveImage(nextItem);
-    lightboxSwitchRef.current?.(nextItem);
+    setActiveImage((curr) => {
+      if (!curr) return curr;
+      const currIdx = GALLERY_ITEMS.findIndex((i) => i.id === curr.id);
+      return GALLERY_ITEMS[(currIdx + 1) % totalItems];
+    });
   }, [totalItems]);
 
   useEffect(() => {
@@ -1426,6 +1024,10 @@ export default function Gallery() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isLightboxOpen, closeViewer, showNextPrint, showPrevPrint]);
 
+  const activeViewerIdx = activeImage
+    ? GALLERY_ITEMS.findIndex((i) => i.id === activeImage.id)
+    : -1;
+
   const lightboxNode = (
     <AnimatePresence>
       {activeImage && (
@@ -1433,50 +1035,33 @@ export default function Gallery() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="lightbox-title"
-          initial={{ opacity: 1 }}
+          initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: prefersReducedMotion ? 0.15 : 0.2 }}
+          transition={{ duration: prefersReducedMotion ? 0.15 : 0.22 }}
           onClick={closeViewer}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-[var(--gallery-lightbox-bg)]/95 backdrop-blur-md"
         >
-          {/* Dedicated backdrop scrim fades independently so FLIP artwork stays 100% opaque from frame 0 */}
-          <motion.div
-            aria-hidden="true"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{
-              duration: prefersReducedMotion ? 0.15 : 0.32,
-              ease: PRINT_EASE,
-            }}
-            className="absolute inset-0 bg-[var(--gallery-lightbox-bg)]/95 backdrop-blur-md pointer-events-none"
-          />
-
-          <motion.button
+          <button
             ref={closeButtonRef}
             type="button"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: prefersReducedMotion ? 0.15 : 0.24 }}
             onClick={(e) => {
               e.stopPropagation();
               closeViewer();
             }}
             aria-label="Close fullscreen print view"
-            className="fixed top-3.5 right-3.5 sm:top-5 sm:right-5 z-40 w-11 h-11 rounded-full flex items-center justify-center theme-control shadow-[0_8px_24px_rgba(0,0,0,0.16)] hover:bg-[var(--accent-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-on-primary)] active:scale-95 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+            className="fixed top-3 right-3 sm:top-5 sm:right-5 z-40 w-11 h-11 rounded-full flex items-center justify-center theme-control hover:bg-[var(--accent-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-on-primary)] active:scale-95 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
           >
             <X className="w-5 h-5" />
-          </motion.button>
+          </button>
 
           <LightboxStage
-            targetItem={activeImage}
-            originRect={originRect}
+            key={activeImage.id}
+            item={activeImage}
+            index={activeViewerIdx}
+            totalItems={totalItems}
             prefersReducedMotion={prefersReducedMotion}
             isMobile={isMobileViewport}
-            cancelRef={lightboxCancelRef}
-            switchRef={lightboxSwitchRef}
             onPrev={showPrevPrint}
             onNext={showNextPrint}
             onClose={closeViewer}
