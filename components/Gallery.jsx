@@ -768,6 +768,7 @@ export default function Gallery() {
   const scrimNodesRef = useRef([]);
   const closeButtonRef = useRef(null);
   const lastTriggerRef = useRef(null);
+  const stackConfigRef = useRef(null);
 
   const totalItems = GALLERY_ITEMS.length;
 
@@ -815,12 +816,21 @@ export default function Gallery() {
     };
   }, []);
 
+  const refreshStackConfig = useCallback(() => {
+    const config = readStackConfig();
+    stackConfigRef.current = config;
+    return config;
+  }, [readStackConfig]);
+
   // Single rAF-throttled scroll & resize coordinator:
-  // 1. Syncs active index (01–06) from non-sticky flow anchors.
-  // 2. Drives GPU-composited scale/translate/scrim recession on covered plates only.
+  // 1. Caches stable layout config (nav height, breakpoints, sticky offsets) and refreshes on
+  //    resize, orientationchange, visualViewport resize, stack resize, and root style mutations.
+  // 2. Syncs active index (01–06) from non-sticky flow anchors.
+  // 3. Drives GPU-composited scale/translate/scrim recession on covered plates only.
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     let rafId = null;
+    refreshStackConfig();
 
     const resetRecession = () => {
       for (let i = 0; i < totalItems; i += 1) {
@@ -833,7 +843,7 @@ export default function Gallery() {
 
     const updateStack = () => {
       const { isDepthStackMode, isAnyStickyMode, baseStackTop, step } =
-        readStackConfig();
+        stackConfigRef.current || refreshStackConfig();
       const slots = slotNodesRef.current;
 
       // Determine active plate from non-sticky flow anchors
@@ -912,24 +922,46 @@ export default function Gallery() {
       });
     };
 
+    const handleLayoutChange = () => {
+      refreshStackConfig();
+      scheduleUpdate();
+    };
+
     updateStack();
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
-    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', handleLayoutChange, { passive: true });
+    window.addEventListener('orientationchange', handleLayoutChange, {
+      passive: true,
+    });
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', handleLayoutChange, { passive: true });
 
     let ro;
     if (typeof ResizeObserver !== 'undefined' && stackRef.current) {
-      ro = new ResizeObserver(scheduleUpdate);
+      ro = new ResizeObserver(handleLayoutChange);
       ro.observe(stackRef.current);
+    }
+
+    let mo;
+    if (typeof MutationObserver !== 'undefined') {
+      mo = new MutationObserver(handleLayoutChange);
+      mo.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['style'],
+      });
     }
 
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', scheduleUpdate);
-      window.removeEventListener('resize', scheduleUpdate);
+      window.removeEventListener('resize', handleLayoutChange);
+      window.removeEventListener('orientationchange', handleLayoutChange);
+      vv?.removeEventListener('resize', handleLayoutChange);
       if (ro) ro.disconnect();
+      if (mo) mo.disconnect();
       resetRecession();
     };
-  }, [prefersReducedMotion, readStackConfig, totalItems]);
+  }, [prefersReducedMotion, refreshStackConfig, totalItems]);
 
   // Always scroll to the non-sticky flow anchor — never to a position: sticky card
   const scrollToMemory = useCallback(

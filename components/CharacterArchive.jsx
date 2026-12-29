@@ -8,6 +8,7 @@ import {
   useMemo,
   useSyncExternalStore,
 } from 'react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { CHARACTERS } from '@/data/haikyuuData';
 import { getRetainedImage } from '@/lib/imagePreloader';
 import InfiniteMenu from './InfiniteMenu';
@@ -52,6 +53,42 @@ const FORWARD_DURATION_DESKTOP_MS = 780;
 const FORWARD_DURATION_MOBILE_MS = 700;
 const REVERSE_DURATION_DESKTOP_MS = 560;
 const REVERSE_DURATION_MOBILE_MS = 500;
+
+// Gesture classification constants (aligned with InfiniteMenu touch arbitration)
+const GESTURE_THRESHOLD_PX = 8;
+const GESTURE_HORIZONTAL_RATIO = 1.25;
+const GESTURE = {
+  IDLE: 'IDLE',
+  PENDING: 'PENDING',
+  PAGE_SCROLL: 'PAGE_SCROLL',
+  SPHERE_DRAG: 'SPHERE_DRAG',
+};
+
+// Separate deterministic navigation order for Previous/Next player controls.
+// Does NOT reorder CHARACTERS so sphere tile distribution & texture atlas stay intact.
+const NAVIGATION_ORDER_IDS = [
+  'hinata',
+  'kageyama',
+  'daichi',
+  'sugawara',
+  'asahi',
+  'nishinoya',
+  'tanaka',
+  'tsukishima',
+  'yamaguchi',
+  'kuroo',
+  'kenma',
+  'yaku',
+  'lev',
+  'oikawa',
+  'iwaizumi',
+  'shinji',
+];
+
+const NAVIGATION_ORDER = NAVIGATION_ORDER_IDS.map((id) => ({
+  id,
+  charIndex: CHARACTERS.findIndex((c) => c.id === id),
+})).filter((entry) => entry.charIndex >= 0);
 
 // Bounded decoded Image retention to avoid excessive mobile memory pressure
 const MAX_CACHED_CHARACTERS_DESKTOP = 16;
@@ -529,6 +566,22 @@ function getMobileServerSnapshot() {
   return false;
 }
 
+function subscribeCoarsePointer(callback) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  const mql = window.matchMedia('(hover: none) and (pointer: coarse)');
+  mql.addEventListener('change', callback);
+  return () => mql.removeEventListener('change', callback);
+}
+
+function getCoarsePointerSnapshot() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+}
+
+function getCoarsePointerServerSnapshot() {
+  return false;
+}
+
 export default function CharacterArchive() {
   const prefersReducedMotion = usePrefersReducedMotion();
   const isDark = useSyncExternalStore(
@@ -540,6 +593,11 @@ export default function CharacterArchive() {
     subscribeMobile,
     getMobileSnapshot,
     getMobileServerSnapshot
+  );
+  const isCoarsePointer = useSyncExternalStore(
+    subscribeCoarsePointer,
+    getCoarsePointerSnapshot,
+    getCoarsePointerServerSnapshot
   );
 
   // Explicit 5-State Interaction Model initialized to EXPLORING with Shoyo Hinata in foreground focus
@@ -559,6 +617,12 @@ export default function CharacterArchive() {
   const [activeSlot, setActiveSlot] = useState(0);
   const [isMoving, setIsMoving] = useState(false);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
+  // Explicit user pointer override takes precedence over detected coarse-pointer capability.
+  // Initial render stays SSR-safe because isCoarsePointer uses useSyncExternalStore.
+  const [pointerModeOverride, setPointerModeOverride] = useState(null);
+  const isTouchInput = pointerModeOverride
+    ? pointerModeOverride === 'touch'
+    : isCoarsePointer;
 
   // DOM & Engine Refs
   const infiniteMenuRef = useRef(null);
@@ -615,15 +679,39 @@ export default function CharacterArchive() {
   const settleTimerRef = useRef(null);
   const operationIdRef = useRef(0);
   const wheelCooldownRef = useRef(0);
+  const lastPointerTypeRef = useRef(null);
+  const isCoarsePointerRef = useRef(false);
+  const pendingNavCharIdRef = useRef(null);
+  const lastButtonPointerTypeRef = useRef(null);
+  const artworkTouchPointersRef = useRef(new Set());
+
+  useEffect(() => {
+    isCoarsePointerRef.current = isCoarsePointer;
+  }, [isCoarsePointer]);
+
+  const isTouchModeActive = useCallback(() => {
+    if (lastPointerTypeRef.current !== null) {
+      return lastPointerTypeRef.current === 'touch';
+    }
+    return isCoarsePointerRef.current;
+  }, []);
 
   const artworkDragRef = useRef({
     active: false,
+    gestureState: GESTURE.IDLE,
     pointerId: -1,
     pointerType: 'mouse',
     startX: 0,
     startY: 0,
     routedToSphere: false,
+    captured: false,
   });
+
+  const syncPointerMode = useCallback((pointerType) => {
+    if (!pointerType) return;
+    lastPointerTypeRef.current = pointerType;
+    setPointerModeOverride((prev) => (prev === pointerType ? prev : pointerType));
+  }, []);
 
   const sphereItems = useMemo(() => CHARACTERS, []);
 
@@ -1293,9 +1381,11 @@ export default function CharacterArchive() {
           infiniteMenuRef.current?.getRoot?.()?.focus({ preventScroll: true });
         }
 
-        // If the user navigated to a new character that finished settling during the reverse fold,
+        // On desktop/keyboard input, if a new character finished settling during the reverse fold,
         // prepare & reveal that newly settled character cleanly via the hidden buffer slot.
+        // On touch input, keep the user in exploration mode without auto-opening posters.
         if (
+          !isTouchModeActive() &&
           hasUserInteractedRef.current &&
           !isMovingRef.current &&
           !artworkDragRef.current.active &&
@@ -1306,6 +1396,7 @@ export default function CharacterArchive() {
           updatePresentationState(ARCHIVE_STATES.CHARACTER_SETTLING);
           settleTimerRef.current = window.setTimeout(() => {
             if (
+              !isTouchModeActive() &&
               !isMovingRef.current &&
               !artworkDragRef.current.active &&
               (presentationStateRef.current === ARCHIVE_STATES.EXPLORING ||
@@ -1329,17 +1420,20 @@ export default function CharacterArchive() {
       applyProgressToDOM,
       beginCharacterArtworkReveal,
       clearSettleTimer,
+      isTouchModeActive,
       stopProgressAnimation,
       updatePresentationState,
     ]
   );
 
   /**
-   * Schedule a verified character settle after sphere rotation stops
+   * Schedule a verified character settle after sphere rotation stops (desktop/keyboard only).
+   * Touch users browse freely and open posters intentionally via tap.
    */
   const scheduleCharacterSettle = useCallback(
     (resolvedChar, normIndex) => {
       if (!resolvedChar || !hasUserInteractedRef.current) return;
+      if (isTouchModeActive()) return;
       if (
         isMovingRef.current ||
         artworkDragRef.current.active ||
@@ -1358,6 +1452,7 @@ export default function CharacterArchive() {
 
       settleTimerRef.current = window.setTimeout(() => {
         if (
+          !isTouchModeActive() &&
           !isMovingRef.current &&
           !artworkDragRef.current.active &&
           hasUserInteractedRef.current &&
@@ -1368,14 +1463,15 @@ export default function CharacterArchive() {
         }
       }, 115);
     },
-    [beginCharacterArtworkReveal, clearSettleTimer, updatePresentationState]
+    [beginCharacterArtworkReveal, clearSettleTimer, isTouchModeActive, updatePresentationState]
   );
 
   /**
    * Handle sphere movement state changes from InfiniteMenu
    */
   const handleMovementChange = useCallback(
-    (moving, currentItem, currentIndex) => {
+    (moving, currentItem, currentIndex, pointerType) => {
+      if (pointerType) syncPointerMode(pointerType);
       isMovingRef.current = moving;
       setIsMoving(moving);
 
@@ -1402,14 +1498,28 @@ export default function CharacterArchive() {
       latestSettledCharRef.current = resolvedChar;
       latestSettledIndexRef.current = normIndex;
       activeCharacterIdRef.current = resolvedChar.id;
+      if (pendingNavCharIdRef.current === resolvedChar.id) {
+        pendingNavCharIdRef.current = null;
+      }
       setActiveCharacterIndex(normIndex);
       setActiveCharacterId(resolvedChar.id);
       preloadCharacterWithNeighbors(normIndex, isMobile);
 
       scheduleCharacterSettle(resolvedChar, normIndex);
     },
-    [clearSettleTimer, isMobile, scheduleCharacterSettle, updatePresentationState]
+    [clearSettleTimer, isMobile, scheduleCharacterSettle, syncPointerMode, updatePresentationState]
   );
+
+  /**
+   * Handle interrupted/cancelled pointer gestures cleanly without leaving stale settle timers
+   */
+  const handleInteractionCancel = useCallback(() => {
+    clearSettleTimer();
+    if (presentationStateRef.current === ARCHIVE_STATES.CHARACTER_SETTLING) {
+      operationIdRef.current += 1;
+      updatePresentationState(ARCHIVE_STATES.EXPLORING);
+    }
+  }, [clearSettleTimer, updatePresentationState]);
 
   /**
    * Handle active character change when the sphere settles on a tile
@@ -1439,7 +1549,8 @@ export default function CharacterArchive() {
    * Handle explicit click or Enter key on the foreground tile while in EXPLORING
    */
   const handleItemClick = useCallback(
-    (item, index) => {
+    (item, index, pointerType) => {
+      if (pointerType) syncPointerMode(pointerType);
       if (
         presentationStateRef.current === ARCHIVE_STATES.REVERSING_TO_PREVIEW ||
         isMovingRef.current
@@ -1455,54 +1566,135 @@ export default function CharacterArchive() {
       if (!resolvedChar) return;
       beginCharacterArtworkReveal(resolvedChar, normIndex);
     },
-    [beginCharacterArtworkReveal]
+    [beginCharacterArtworkReveal, syncPointerMode]
   );
 
   /**
    * Mark intentional user interaction on the sphere stage
    */
-  const markSphereInteraction = useCallback(() => {
-    hasUserInteractedRef.current = true;
-    lastRevealedSessionCharIdRef.current = null;
+  const markSphereInteraction = useCallback(
+    (e) => {
+      if (e?.pointerType) {
+        syncPointerMode(e.pointerType);
+        // On touch, cancel any pending desktop settle timer immediately
+        if (e.pointerType === 'touch') {
+          clearSettleTimer();
+        }
+      }
+      pendingNavCharIdRef.current = null;
+      hasUserInteractedRef.current = true;
+      lastRevealedSessionCharIdRef.current = null;
+    },
+    [clearSettleTimer, syncPointerMode]
+  );
+
+  const releaseTransitionCapture = useCallback((el, pointerId) => {
+    const dragState = artworkDragRef.current;
+    if (!dragState.captured) return;
+    dragState.captured = false;
+    try {
+      if (el?.hasPointerCapture?.(pointerId)) {
+        el.releasePointerCapture(pointerId);
+      }
+    } catch {
+      // Ignore invalid pointer capture release on interrupted touch gestures
+    }
   }, []);
 
   /**
    * Direct Pointer & Touch Gesture Routing on the Artwork Transition Layer:
-   * - Detects intentional drag/swipe (>= 5px) immediately, even if interrupting REVEALING_ARTWORK mid-way.
-   * - Reverses the transition from the CURRENT progress value back toward 0 while routing the entire drag delta
-   *   from (startX, startY) directly into InfiniteMenu so zero movement is lost.
+   * - Touch uses gesture intent classification (IDLE -> PENDING -> PAGE_SCROLL | SPHERE_DRAG)
+   *   so vertical swipes scroll the page natively while horizontal swipes fold back & rotate the sphere.
+   * - Mouse/pen preserves immediate drag routing once moved >= 5px.
    */
-  const handleTransitionPointerDown = useCallback((e) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const handleTransitionPointerDown = useCallback(
+    (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
 
-    const currentState = presentationStateRef.current;
-    if (
-      currentState !== ARCHIVE_STATES.ARTWORK_ACTIVE &&
-      currentState !== ARCHIVE_STATES.REVEALING_ARTWORK
-    ) {
-      return;
-    }
+      const currentState = presentationStateRef.current;
+      if (
+        currentState !== ARCHIVE_STATES.ARTWORK_ACTIVE &&
+        currentState !== ARCHIVE_STATES.REVEALING_ARTWORK
+      ) {
+        return;
+      }
 
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    artworkDragRef.current = {
-      active: true,
-      pointerId: e.pointerId,
-      pointerType: e.pointerType || 'mouse',
-      startX: e.clientX,
-      startY: e.clientY,
-      routedToSphere: false,
-    };
-  }, []);
+      if (e.pointerType === 'touch') {
+        artworkTouchPointersRef.current.add(e.pointerId);
+        if (artworkTouchPointersRef.current.size > 1) {
+          const prev = artworkDragRef.current;
+          if (prev.active && prev.routedToSphere) {
+            infiniteMenuRef.current?.endExternalDrag?.(
+              prev.pointerId,
+              e.clientX,
+              e.clientY,
+              true
+            );
+          }
+          releaseTransitionCapture(e.currentTarget, prev.pointerId);
+          artworkDragRef.current.active = false;
+          artworkDragRef.current.routedToSphere = false;
+          artworkDragRef.current.gestureState = GESTURE.PAGE_SCROLL;
+          return;
+        }
+      }
+
+      syncPointerMode(e.pointerType || 'mouse');
+      const isTouch = e.pointerType === 'touch';
+      let captured = false;
+
+      if (!isTouch) {
+        try {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          captured = true;
+        } catch {
+          captured = false;
+        }
+      }
+
+      artworkDragRef.current = {
+        active: true,
+        gestureState: isTouch ? GESTURE.PENDING : GESTURE.SPHERE_DRAG,
+        pointerId: e.pointerId,
+        pointerType: e.pointerType || 'mouse',
+        startX: e.clientX,
+        startY: e.clientY,
+        routedToSphere: false,
+        captured,
+      };
+    },
+    [releaseTransitionCapture, syncPointerMode]
+  );
 
   const handleTransitionPointerMove = useCallback(
     (e) => {
       const dragState = artworkDragRef.current;
       if (!dragState.active || e.pointerId !== dragState.pointerId) return;
+      if (e.pointerType === 'touch' && artworkTouchPointersRef.current.size > 1) {
+        return;
+      }
+      if (dragState.gestureState === GESTURE.PAGE_SCROLL) return;
 
-      const dist = Math.hypot(
-        e.clientX - dragState.startX,
-        e.clientY - dragState.startY
-      );
+      const totalDx = e.clientX - dragState.startX;
+      const totalDy = e.clientY - dragState.startY;
+      const dist = Math.hypot(totalDx, totalDy);
+
+      if (dragState.gestureState === GESTURE.PENDING) {
+        if (dist < GESTURE_THRESHOLD_PX) return;
+        if (Math.abs(totalDx) > Math.abs(totalDy) * GESTURE_HORIZONTAL_RATIO) {
+          dragState.gestureState = GESTURE.SPHERE_DRAG;
+          try {
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            dragState.captured = true;
+          } catch {
+            dragState.captured = false;
+          }
+        } else {
+          // Vertical swipe over expanded artwork: let native page scrolling proceed
+          dragState.gestureState = GESTURE.PAGE_SCROLL;
+          return;
+        }
+      }
 
       if (!dragState.routedToSphere) {
         if (dist < 5) return;
@@ -1535,24 +1727,144 @@ export default function CharacterArchive() {
     [reverseToSpherePreview]
   );
 
-  const handleTransitionPointerUp = useCallback((e) => {
-    const dragState = artworkDragRef.current;
-    if (!dragState.active || e.pointerId !== dragState.pointerId) return;
+  const handleTransitionPointerUp = useCallback(
+    (e) => {
+      if (e.pointerType === 'touch') {
+        artworkTouchPointersRef.current.delete(e.pointerId);
+      }
+      const dragState = artworkDragRef.current;
+      if (!dragState.active || e.pointerId !== dragState.pointerId) return;
 
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
-    const wasRouted = dragState.routedToSphere;
+      const wasRouted = dragState.routedToSphere;
+      dragState.active = false;
+      dragState.routedToSphere = false;
+      dragState.gestureState = GESTURE.IDLE;
+      dragState.pointerId = -1;
+      releaseTransitionCapture(e.currentTarget, e.pointerId);
 
-    artworkDragRef.current.active = false;
-    artworkDragRef.current.routedToSphere = false;
+      if (wasRouted) {
+        infiniteMenuRef.current?.endExternalDrag?.(
+          e.pointerId,
+          e.clientX,
+          e.clientY,
+          false
+        );
+      }
+    },
+    [releaseTransitionCapture]
+  );
 
-    if (wasRouted) {
-      infiniteMenuRef.current?.endExternalDrag?.(
-        e.pointerId,
-        e.clientX,
-        e.clientY
-      );
-    }
+  const handleTransitionPointerCancel = useCallback(
+    (e) => {
+      if (e.pointerType === 'touch') {
+        artworkTouchPointersRef.current.delete(e.pointerId);
+      }
+      const dragState = artworkDragRef.current;
+      if (!dragState.active || e.pointerId !== dragState.pointerId) return;
+
+      const wasRouted = dragState.routedToSphere;
+      dragState.active = false;
+      dragState.routedToSphere = false;
+      dragState.gestureState = GESTURE.IDLE;
+      dragState.pointerId = -1;
+      releaseTransitionCapture(e.currentTarget, e.pointerId);
+
+      if (wasRouted) {
+        infiniteMenuRef.current?.endExternalDrag?.(
+          e.pointerId,
+          e.clientX,
+          e.clientY,
+          true
+        );
+      }
+      handleInteractionCancel();
+    },
+    [handleInteractionCancel, releaseTransitionCapture]
+  );
+
+  const handleTransitionLostPointerCapture = useCallback(
+    (e) => {
+      if (e.pointerType === 'touch') {
+        artworkTouchPointersRef.current.delete(e.pointerId);
+      }
+      const dragState = artworkDragRef.current;
+      if (!dragState.active || e.pointerId !== dragState.pointerId) return;
+      dragState.captured = false;
+      const wasRouted = dragState.routedToSphere;
+      dragState.active = false;
+      dragState.routedToSphere = false;
+      dragState.gestureState = GESTURE.IDLE;
+      dragState.pointerId = -1;
+      if (wasRouted) {
+        infiniteMenuRef.current?.endExternalDrag?.(
+          e.pointerId,
+          e.clientX,
+          e.clientY,
+          true
+        );
+      }
+    },
+    []
+  );
+
+  const handleCloseArtwork = useCallback(
+    (e) => {
+      e?.stopPropagation?.();
+      lastRevealedSessionCharIdRef.current = activeCharacterIdRef.current;
+      clearSettleTimer();
+      reverseToSpherePreview(true);
+    },
+    [clearSettleTimer, reverseToSpherePreview]
+  );
+
+  const handleNavButtonPointerDown = useCallback((e) => {
+    lastButtonPointerTypeRef.current = e.pointerType || null;
   }, []);
+
+  const handleStepPlayer = useCallback(
+    (step, e) => {
+      const len = NAVIGATION_ORDER.length;
+      if (!len) return;
+
+      const activatingType =
+        lastButtonPointerTypeRef.current ||
+        e?.nativeEvent?.pointerType ||
+        (e?.detail === 0 ? 'keyboard' : isTouchModeActive() ? 'touch' : 'mouse');
+      lastButtonPointerTypeRef.current = null;
+
+      syncPointerMode(activatingType);
+      hasUserInteractedRef.current = true;
+      lastRevealedSessionCharIdRef.current = null;
+      clearSettleTimer();
+
+      const baseId =
+        pendingNavCharIdRef.current ||
+        activeCharacterIdRef.current ||
+        DEFAULT_CHARACTER_ID;
+      const currentOrderIdx = NAVIGATION_ORDER.findIndex(
+        (entry) => entry.id === baseId
+      );
+      const safeStart = currentOrderIdx >= 0 ? currentOrderIdx : 0;
+      const nextOrderIdx = (safeStart + step + len) % len;
+      const target = NAVIGATION_ORDER[nextOrderIdx];
+
+      pendingNavCharIdRef.current = target.id;
+      activeCharacterIdRef.current = target.id;
+
+      if (
+        presentationStateRef.current === ARCHIVE_STATES.ARTWORK_ACTIVE ||
+        presentationStateRef.current === ARCHIVE_STATES.REVEALING_ARTWORK
+      ) {
+        reverseToSpherePreview(false);
+      }
+
+      infiniteMenuRef.current?.navigateToItem?.(
+        target.charIndex,
+        activatingType
+      );
+    },
+    [clearSettleTimer, isTouchModeActive, reverseToSpherePreview, syncPointerMode]
+  );
 
   /**
    * Trackpad horizontal swipe navigation on the active artwork
@@ -1750,6 +2062,7 @@ export default function CharacterArchive() {
                   e.key === 'ArrowDown' ||
                   e.key === 'Enter'
                 ) {
+                  syncPointerMode('keyboard');
                   markSphereInteraction();
                 }
               }}
@@ -1785,6 +2098,7 @@ export default function CharacterArchive() {
                 onActiveChange={handleActiveChange}
                 onItemClick={handleItemClick}
                 onMovementChange={handleMovementChange}
+                onInteractionCancel={handleInteractionCancel}
                 onWebGLError={() => setWebglUnavailable(true)}
               />
             </div>
@@ -1853,10 +2167,11 @@ export default function CharacterArchive() {
             onPointerDown={handleTransitionPointerDown}
             onPointerMove={handleTransitionPointerMove}
             onPointerUp={handleTransitionPointerUp}
-            onPointerCancel={handleTransitionPointerUp}
+            onPointerCancel={handleTransitionPointerCancel}
+            onLostPointerCapture={handleTransitionLostPointerCapture}
             onWheel={handleTransitionWheel}
             style={{
-              touchAction: 'none',
+              touchAction: 'pan-y pinch-zoom',
               willChange: 'opacity',
             }}
             className={`absolute inset-0 w-full h-full flex items-center justify-center opacity-0 invisible cursor-grab active:cursor-grabbing focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F26A21] ${
@@ -1952,13 +2267,52 @@ export default function CharacterArchive() {
                 className="absolute opacity-0 pointer-events-none border border-[var(--accent-primary)]/70 shadow-[inset_0_0_24px_rgba(255,110,64,0.14)]"
               />
             </div>
+
+            {/* Accessible Close Control while artwork is expanded (min 44x44px touch target) */}
+            {isArtworkCapturingInput && (
+              <button
+                type="button"
+                onClick={handleCloseArtwork}
+                onPointerDown={(e) => e.stopPropagation()}
+                aria-label={`Close ${currentTransitionChar?.name || 'character'} artwork and return to sphere`}
+                className="absolute top-3 right-3 sm:top-4 sm:right-4 z-30 w-11 h-11 rounded-full theme-control inline-flex items-center justify-center shadow-[var(--shadow-card)] hover:bg-[var(--accent-primary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-on-primary)] active:scale-95 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Quiet Interactive Guide */}
-        <p className="mt-4 text-center text-xs text-[var(--text-muted)] font-mono">
-          Drag to rotate · Pause on a player to reveal poster · Drag again or press Esc to return
-        </p>
+        {/* Quiet Interactive Guide + Subtle Accessible Prev/Next Controls */}
+        <div className="mt-4 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+          {!webglUnavailable && (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onPointerDown={handleNavButtonPointerDown}
+                onClick={(e) => handleStepPlayer(-1, e)}
+                aria-label="Previous player"
+                className="w-11 h-11 rounded-full theme-control inline-flex items-center justify-center active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onPointerDown={handleNavButtonPointerDown}
+                onClick={(e) => handleStepPlayer(1, e)}
+                aria-label="Next player"
+                className="w-11 h-11 rounded-full theme-control inline-flex items-center justify-center active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+              >
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          <p className="text-center text-xs text-[var(--text-muted)] font-mono">
+            {isTouchInput
+              ? 'Swipe to rotate · Tap a centred player to expand'
+              : 'Drag to rotate · Pause on a player to reveal poster · Drag again or press Esc to return'}
+          </p>
+        </div>
       </div>
     </section>
   );

@@ -153,6 +153,15 @@ const ArrowIcon = () => (
   </svg>
 );
 
+const GESTURE_THRESHOLD_PX = 8;
+const GESTURE_HORIZONTAL_RATIO = 1.25;
+const GESTURE = {
+  IDLE: 'IDLE',
+  PENDING: 'PENDING',
+  PAGE_SCROLL: 'PAGE_SCROLL',
+  SPHERE_DRAG: 'SPHERE_DRAG',
+};
+
 const InfiniteMenu = forwardRef(({
   items = [],
    initialIndex = 0,
@@ -175,6 +184,7 @@ const InfiniteMenu = forwardRef(({
   onActiveChange,
   onItemClick,
   onMovementChange,
+  onInteractionCancel,
   onWebGLError,
   className = '',
   style
@@ -206,12 +216,12 @@ const InfiniteMenu = forwardRef(({
   };
   const settingsRef = useRef(settings);
   const itemsRef = useRef(items);
-  const callbacksRef = useRef({ onActiveChange, onItemClick, onMovementChange, onWebGLError });
+  const callbacksRef = useRef({ onActiveChange, onItemClick, onMovementChange, onInteractionCancel, onWebGLError });
 
   useEffect(() => {
     settingsRef.current = settings;
     itemsRef.current = items;
-    callbacksRef.current = { onActiveChange, onItemClick, onMovementChange, onWebGLError };
+    callbacksRef.current = { onActiveChange, onItemClick, onMovementChange, onInteractionCancel, onWebGLError };
   });
 
   useImperativeHandle(ref, () => ({
@@ -222,10 +232,12 @@ const InfiniteMenu = forwardRef(({
       engineRef.current?.beginExternalDrag?.(pointerId, clientX, clientY, pointerType),
     moveExternalDrag: (pointerId, clientX, clientY) =>
       engineRef.current?.moveExternalDrag?.(pointerId, clientX, clientY),
-    endExternalDrag: (pointerId, clientX, clientY) =>
-      engineRef.current?.endExternalDrag?.(pointerId, clientX, clientY),
-    navigateDirection: (direction) =>
-      engineRef.current?.navigateDirection?.(direction),
+    endExternalDrag: (pointerId, clientX, clientY, cancelled) =>
+      engineRef.current?.endExternalDrag?.(pointerId, clientX, clientY, cancelled),
+    navigateDirection: (direction, pointerType) =>
+      engineRef.current?.navigateDirection?.(direction, pointerType),
+    navigateToItem: (itemIndex, pointerType) =>
+      engineRef.current?.navigateToItem?.(itemIndex, pointerType),
     wake: () => engineRef.current?.wake?.()
   }), []);
 
@@ -365,7 +377,18 @@ const InfiniteMenu = forwardRef(({
       retryTimers.forEach(id => window.clearTimeout(id));
       retryTimers.clear();
     };
-    const drag = { active: false, id: -1, x: 0, y: 0, dx: 0, dy: 0, moved: 0, start: 0 };
+    const drag = { active: false, id: -1, pointerType: 'mouse', x: 0, y: 0, dx: 0, dy: 0, moved: 0, start: 0 };
+    const gesture = {
+      state: GESTURE.IDLE,
+      id: -1,
+      pointerType: 'mouse',
+      startX: 0,
+      startY: 0,
+      start: 0,
+      captured: false
+    };
+    const activeTouchPointers = new Set();
+    let lastPointerType = null;
     const state = {
       width: 1,
       height: 1,
@@ -731,13 +754,13 @@ const InfiniteMenu = forwardRef(({
       return best;
     };
 
-    const activate = index => {
+    const activate = (index, pointerType = lastPointerType) => {
       const list = itemsRef.current;
       if (!list.length) return;
       const itemIndex = (state.assign[index] ?? 0) % list.length;
       const item = list[itemIndex];
       const handler = callbacksRef.current.onItemClick;
-      if (handler) handler(item, itemIndex);
+      if (handler) handler(item, itemIndex, pointerType);
       else if (item?.link) window.open(item.link, item.link.startsWith('http') ? '_blank' : '_self', 'noopener');
     };
 
@@ -808,7 +831,7 @@ const InfiniteMenu = forwardRef(({
         setMoving(moving);
         const list = itemsRef.current;
         const idx = list.length ? (state.assign[state.front] ?? 0) % list.length : 0;
-        callbacksRef.current.onMovementChange?.(moving, list[idx], idx);
+        callbacksRef.current.onMovementChange?.(moving, list[idx], idx, lastPointerType);
       }
       state.settle += ((moving ? 0 : 1) - state.settle) * (1 - Math.exp(-dt * (moving ? 10 : 3)));
       if (!moving) report();
@@ -919,15 +942,21 @@ const InfiniteMenu = forwardRef(({
       raf = requestAnimationFrame(frame);
     };
 
-    const beginExternalDrag = (pointerId, clientX, clientY) => {
+    const beginExternalDrag = (pointerId, clientX, clientY, pointerType = 'mouse') => {
+      lastPointerType = pointerType || 'mouse';
       drag.active = true;
       drag.id = pointerId;
+      drag.pointerType = lastPointerType;
       drag.x = clientX;
       drag.y = clientY;
       drag.dx = 0;
       drag.dy = 0;
       drag.moved = 0;
       drag.start = performance.now();
+      gesture.state = GESTURE.SPHERE_DRAG;
+      gesture.id = pointerId;
+      gesture.pointerType = lastPointerType;
+      gesture.captured = false;
       state.target = -1;
       wake();
     };
@@ -944,35 +973,180 @@ const InfiniteMenu = forwardRef(({
       wake();
     };
 
-    const endExternalDrag = (pointerId) => {
+    const endExternalDrag = (pointerId, _clientX, _clientY, cancelled = false) => {
       if (!drag.active || pointerId !== drag.id) return;
       drag.active = false;
+      drag.id = -1;
+      gesture.state = GESTURE.IDLE;
+      gesture.id = -1;
+      gesture.captured = false;
+      if (cancelled) {
+        drag.dx = 0;
+        drag.dy = 0;
+        state.speed = 0;
+        callbacksRef.current.onInteractionCancel?.();
+      }
       wake();
     };
 
-    const navigateDirection = (direction) => {
+    const navigateDirection = (direction, pointerType = 'keyboard') => {
+      lastPointerType = pointerType || 'keyboard';
       const targetIndex = neighbor(state.target >= 0 ? state.target : state.front, direction);
       if (targetIndex >= 0) {
         goTo(targetIndex);
       }
     };
 
+    const navigateToItem = (itemIndex, pointerType = null) => {
+      const list = itemsRef.current;
+      if (!list.length || !state.tiles.length) return false;
+      const targetItem = ((Math.round(itemIndex) % list.length) + list.length) % list.length;
+      if (pointerType) lastPointerType = pointerType;
+
+      let bestTile = -1;
+      let bestZ = -Infinity;
+      for (let i = 0; i < state.tiles.length; i++) {
+        if (state.assign[i] !== targetItem) continue;
+        const z = rotate(state.orientation, state.tiles[i])[2];
+        if (z > bestZ) {
+          bestZ = z;
+          bestTile = i;
+        }
+      }
+
+      if (bestTile < 0) return false;
+      goTo(bestTile);
+      return true;
+    };
+
+    const releaseCanvasCapture = pointerId => {
+      if (!gesture.captured) return;
+      gesture.captured = false;
+      try {
+        if (canvas.hasPointerCapture?.(pointerId)) {
+          canvas.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // Ignore invalid pointer capture release on interrupted touch/browser takeovers
+      }
+    };
+
+    const resetGestureState = (pointerId, cancelVelocity = false) => {
+      drag.active = false;
+      drag.id = -1;
+      drag.dx = 0;
+      drag.dy = 0;
+      gesture.state = GESTURE.IDLE;
+      gesture.id = -1;
+      if (pointerId >= 0) releaseCanvasCapture(pointerId);
+      else gesture.captured = false;
+      if (cancelVelocity) {
+        state.speed = 0;
+      }
+    };
+
     const onPointerDown = event => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
-      canvas.setPointerCapture?.(event.pointerId);
+
+      if (event.pointerType === 'touch') {
+        activeTouchPointers.add(event.pointerId);
+        // Secondary touch pointer (e.g. pinch-to-zoom) cancels any pending/active sphere drag
+        if (activeTouchPointers.size > 1) {
+          if (drag.active || gesture.state === GESTURE.PENDING) {
+            const prevId = gesture.id;
+            resetGestureState(prevId, true);
+            gesture.state = GESTURE.PAGE_SCROLL;
+            callbacksRef.current.onInteractionCancel?.();
+            wake();
+          }
+          return;
+        }
+      }
+
+      lastPointerType = event.pointerType || 'mouse';
+      gesture.id = event.pointerId;
+      gesture.pointerType = lastPointerType;
+      gesture.startX = event.clientX;
+      gesture.startY = event.clientY;
+      gesture.start = performance.now();
+      gesture.captured = false;
+
+      if (lastPointerType === 'touch') {
+        // Defer drag/capture until directional intent is classified so vertical page scroll stays native
+        gesture.state = GESTURE.PENDING;
+        drag.active = false;
+        drag.id = -1;
+        drag.dx = 0;
+        drag.dy = 0;
+        drag.moved = 0;
+        return;
+      }
+
+      // Mouse / pen: preserve immediate responsive drag behaviour
+      try {
+        canvas.setPointerCapture?.(event.pointerId);
+        gesture.captured = true;
+      } catch {
+        gesture.captured = false;
+      }
+      gesture.state = GESTURE.SPHERE_DRAG;
       drag.active = true;
       drag.id = event.pointerId;
+      drag.pointerType = lastPointerType;
       drag.x = event.clientX;
       drag.y = event.clientY;
       drag.dx = 0;
       drag.dy = 0;
       drag.moved = 0;
-      drag.start = performance.now();
+      drag.start = gesture.start;
       state.target = -1;
       wake();
     };
 
     const onPointerMove = event => {
+      if (event.pointerType === 'touch' && activeTouchPointers.size > 1) return;
+      if (event.pointerId !== gesture.id) return;
+
+      if (gesture.state === GESTURE.PAGE_SCROLL || gesture.state === GESTURE.IDLE) {
+        return;
+      }
+
+      if (gesture.state === GESTURE.PENDING) {
+        const totalDx = event.clientX - gesture.startX;
+        const totalDy = event.clientY - gesture.startY;
+        const dist = Math.hypot(totalDx, totalDy);
+        if (dist < GESTURE_THRESHOLD_PX) return;
+
+        if (Math.abs(totalDx) > Math.abs(totalDy) * GESTURE_HORIZONTAL_RATIO) {
+          // Classify as horizontal sphere drag; preserve full initial delta from startX/startY
+          gesture.state = GESTURE.SPHERE_DRAG;
+          try {
+            canvas.setPointerCapture?.(event.pointerId);
+            gesture.captured = true;
+          } catch {
+            gesture.captured = false;
+          }
+          drag.active = true;
+          drag.id = event.pointerId;
+          drag.pointerType = gesture.pointerType;
+          drag.x = event.clientX;
+          drag.y = event.clientY;
+          drag.dx = totalDx;
+          drag.dy = totalDy;
+          drag.moved = dist;
+          drag.start = gesture.start;
+          state.target = -1;
+          wake();
+        } else {
+          // Predominantly vertical intent: yield completely to native browser scrolling
+          gesture.state = GESTURE.PAGE_SCROLL;
+          drag.active = false;
+          drag.dx = 0;
+          drag.dy = 0;
+        }
+        return;
+      }
+
       if (!drag.active || event.pointerId !== drag.id) return;
       const dx = event.clientX - drag.x;
       const dy = event.clientY - drag.y;
@@ -985,14 +1159,64 @@ const InfiniteMenu = forwardRef(({
     };
 
     const onPointerUp = event => {
-      if (!drag.active || event.pointerId !== drag.id) return;
-      drag.active = false;
-      canvas.releasePointerCapture?.(event.pointerId);
-      if (drag.moved < 6 && performance.now() - drag.start < 450) {
+      if (event.pointerType === 'touch') {
+        activeTouchPointers.delete(event.pointerId);
+      }
+      if (event.pointerId !== gesture.id) return;
+
+      const prevState = gesture.state;
+      const prevStart = gesture.start;
+      const prevType = gesture.pointerType;
+      const prevMoved = drag.moved;
+      const wasDrag = drag.active;
+
+      // Clear state BEFORE releasing pointer capture so subsequent lostpointercapture is a harmless no-op
+      resetGestureState(event.pointerId, false);
+
+      if (prevState === GESTURE.PAGE_SCROLL) {
+        return;
+      }
+
+      const elapsed = performance.now() - prevStart;
+      const isTap =
+        (prevState === GESTURE.PENDING && elapsed < 450) ||
+        (wasDrag && prevMoved < 6 && elapsed < 450);
+
+      if (isTap) {
         const index = pick(event.clientX, event.clientY);
-        if (index >= 0 && index === state.front) activate(index);
+        if (index >= 0 && index === state.front) activate(index, prevType);
         else if (index >= 0) goTo(index);
       }
+      wake();
+    };
+
+    const onPointerCancel = event => {
+      if (event.pointerType === 'touch') {
+        activeTouchPointers.delete(event.pointerId);
+      }
+      if (event.pointerId !== gesture.id && event.pointerId !== drag.id) return;
+
+      const wasActiveOrPending =
+        drag.active || gesture.state === GESTURE.PENDING || gesture.state === GESTURE.SPHERE_DRAG;
+      resetGestureState(event.pointerId, true);
+      if (wasActiveOrPending) {
+        callbacksRef.current.onInteractionCancel?.();
+      }
+      wake();
+    };
+
+    const onLostPointerCapture = event => {
+      if (event.pointerType === 'touch') {
+        activeTouchPointers.delete(event.pointerId);
+      }
+      // If pointerup already ran, gesture.state is IDLE and drag.active is false -> no-op
+      if (event.pointerId !== gesture.id && event.pointerId !== drag.id) return;
+      if (!drag.active && gesture.state !== GESTURE.PENDING && gesture.state !== GESTURE.SPHERE_DRAG) {
+        return;
+      }
+      gesture.captured = false;
+      resetGestureState(-1, true);
+      callbacksRef.current.onInteractionCancel?.();
       wake();
     };
 
@@ -1000,10 +1224,12 @@ const InfiniteMenu = forwardRef(({
       const directions = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
       if (directions[event.key]) {
         event.preventDefault();
+        lastPointerType = 'keyboard';
         goTo(neighbor(state.target >= 0 ? state.target : state.front, directions[event.key]));
       } else if (event.key === 'Enter' && event.target === root) {
         event.preventDefault();
-        activate(state.front);
+        lastPointerType = 'keyboard';
+        activate(state.front, 'keyboard');
       }
     };
 
@@ -1066,7 +1292,8 @@ const InfiniteMenu = forwardRef(({
       beginExternalDrag,
       moveExternalDrag,
       endExternalDrag,
-      navigateDirection
+      navigateDirection,
+      navigateToItem
     };
 
     canvas.addEventListener('webglcontextlost', onContextLost);
@@ -1074,7 +1301,8 @@ const InfiniteMenu = forwardRef(({
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
-    canvas.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerCancel);
+    canvas.addEventListener('lostpointercapture', onLostPointerCapture);
     root.addEventListener('keydown', onKeyDown);
     root.addEventListener('pointerenter', onEnter);
     root.addEventListener('pointerleave', onLeave);
@@ -1102,10 +1330,13 @@ const InfiniteMenu = forwardRef(({
       engineRef.current = null;
       canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      activeTouchPointers.clear();
+      resetGestureState(-1, true);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
-      canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerCancel);
+      canvas.removeEventListener('lostpointercapture', onLostPointerCapture);
       root.removeEventListener('keydown', onKeyDown);
       root.removeEventListener('pointerenter', onEnter);
       root.removeEventListener('pointerleave', onLeave);
@@ -1130,9 +1361,27 @@ const InfiniteMenu = forwardRef(({
     engineRef.current?.loadItems(items);
   }, [items]);
 
+  // Targeted wake: only invalidate the WebGL render loop when render-affecting props change
+  // (items loading, pointer/keyboard input, resize, visibility, and context restore already call wake()).
   useEffect(() => {
     engineRef.current?.wake();
-  });
+  }, [
+    count,
+    tileSize,
+    roundness,
+    zoom,
+    pullBack,
+    stretch,
+    inertia,
+    autoplay,
+    grayscale,
+    dim,
+    intro,
+    showInfo,
+    theme,
+    accentColor,
+    backgroundColor
+  ]);
 
   const current = items.length ? items[active % items.length] : null;
   const ink = settings.theme === 'light' ? '#120f17' : '#ffffff';
