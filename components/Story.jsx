@@ -40,7 +40,7 @@ export default function Story() {
           />
 
           <LeadTextReveal
-            text="Created by Haruichi Furudate, Haikyuu!! is an uncompromising portrait of sweat, fierce rivalries, and the shared resolve to reach the summit."
+            text="Created by Haruichi Furudate, Haikyuu!! follows a volleyball team learning what it means to trust the person on the other side of a set."
             className="text-[var(--text-secondary)] text-base sm:text-lg leading-[1.65] max-w-[60ch] mx-auto"
           />
         </div>
@@ -67,7 +67,7 @@ export default function Story() {
                 &ldquo;Talent is something you make bloom. Instinct is something you polish.&rdquo;
               </blockquote>
               <p className="mt-5 text-xs font-mono tracking-[0.12em] uppercase text-[var(--text-muted)]">
-                Haikyuu!! · Editorial Philosophy
+                Toru Oikawa · Aoba Johsai
               </p>
             </div>
           </ScrollReveal>
@@ -109,10 +109,9 @@ export default function Story() {
               delay={0.08}
               className="text-[var(--text-secondary)] text-[15px] sm:text-base leading-[1.7] mb-6 max-w-[52ch]"
             >
-              Watching the Little Giant dominate the court on television, a young
-              Shoyo Hinata discovered a dream that would define his life. Despite
-              his height, he refused to let limitations decide his future — soaring
-              higher with every rally.
+              One afternoon, Shoyo Hinata saw a player called the Little Giant
+              soaring above blockers towering over him. For a boy who had always
+              been told he was too short, that was enough to start dreaming.
             </ScrollReveal>
 
             <ScrollReveal
@@ -198,8 +197,8 @@ export default function Story() {
 
             <HeadingReveal
               as="h3"
-              primaryText="The freak quick"
-              accentText="duality"
+              primaryText="The birth of the"
+              accentText="freak quick"
               className="font-display text-[clamp(2rem,3.6vw,3.1rem)] leading-[1.02] text-[var(--text-primary)] mb-5"
             />
 
@@ -209,10 +208,9 @@ export default function Story() {
               delay={0.08}
               className="text-[var(--text-secondary)] text-[15px] sm:text-base leading-[1.7] mb-6 max-w-[52ch]"
             >
-              Once fierce rivals, Hinata and Kageyama found themselves on the same
-              side of the net at Karasuno High. Precision sets fused with relentless
-              speed to forge an unstoppable quick attack that shook every powerhouse
-              in Japan.
+              Hinata jumped with his eyes closed. Kageyama put the ball exactly
+              where his hand would be. Two former rivals had discovered what
+              they could do when they trusted each other.
             </ScrollReveal>
 
             <ScrollReveal

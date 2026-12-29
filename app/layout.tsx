@@ -76,7 +76,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className="font-sans antialiased bg-[var(--bg-canvas)] text-[var(--text-primary)] selection:bg-[var(--accent-primary)] selection:text-[var(--accent-on-primary)] transition-colors duration-200"
+        className="font-sans antialiased bg-[var(--bg-canvas)] text-[var(--text-primary)] selection:bg-[var(--accent-primary)] selection:text-[var(--accent-on-primary)] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
         suppressHydrationWarning
       >
         {children}

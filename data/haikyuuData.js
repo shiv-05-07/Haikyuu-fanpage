@@ -1,27 +1,38 @@
 export const CHARACTERS = [
   {
     id: 'yaku',
-    name: 'Yaku Morisuke',
+    name: 'Morisuke Yaku',
     japaneseName: '夜久 衛輔',
     number: '3',
     position: 'Libero',
     team: 'Nekoma High',
     school: 'Nekoma High',
+    ability: 'Surgical Serve Reception & Positioning Defense',
+    description:
+      'Nekoma’s third-year libero and the defensive anchor of the court. Quietly commanding in the back row, he turns ferocious spikes into calm, playable passes.',
+    playingStyle:
+      'Pressures opposing aces purely through court positioning—cutting off preferred hitting angles before the swing and mentoring younger teammates with exacting standards.',
     previewImage: '/assets/aistudio/yakuprev.webp',
     artworkImage: '/assets/aistudio/yakuart.webp',
     previewFilename: 'yakuprev.webp',
     artworkFilename: 'yakuart.webp',
     image: '/assets/aistudio/yakuprev.webp',
-    title: 'Yaku Morisuke'
+    title: 'Morisuke Yaku'
   },
   {
     id: 'shinji',
     name: 'Shinji Watari',
     japaneseName: '渡 親治',
-    number: '2',
+    // Canonical jersey number is 7; public/assets/aistudio/shinjiart.webp contains an incorrect embedded number and is flagged for separate artwork correction.
+    number: '7',
     position: 'Libero',
     team: 'Aoba Johsai High',
     school: 'Aoba Johsai High',
+    ability: 'Libero Back-Row Jump Set & Serve Coverage',
+    description:
+      'Aoba Johsai’s second-year libero who transitioned from setter. Quick on his feet and steady under heavy serves, he keeps Seijoh’s offense moving even out of system.',
+    playingStyle:
+      'Steps cleanly into an auxiliary setter role from behind the attack line whenever Oikawa takes the first touch, turning defensive digs into immediate counterattacks.',
     previewImage: '/assets/aistudio/shinjiprev.webp',
     artworkImage: '/assets/aistudio/shinjiart.webp',
     previewFilename: 'shinjiprev.webp',
@@ -37,6 +48,11 @@ export const CHARACTERS = [
     position: 'Middle Blocker',
     team: 'Nekoma High',
     school: 'Nekoma High',
+    ability: 'Towering Reach & Whip-Like Quick Attacks',
+    description:
+      'A towering first-year middle blocker who took up volleyball in high school. Bold, unfiltered, and endlessly energetic, he declares himself Nekoma’s future ace.',
+    playingStyle:
+      'Relies on extraordinary wingspan and startling reflexes at the net—narrowing spikers’ paths with broad reach while rapidly sharpening his read blocks and receives.',
     previewImage: '/assets/aistudio/levprev.webp',
     artworkImage: '/assets/aistudio/levaart.webp',
     previewFilename: 'levprev.webp',
@@ -52,17 +68,17 @@ export const CHARACTERS = [
     position: 'Wing Spiker / Ace',
     team: 'Karasuno High',
     school: 'Karasuno High',
-    role: 'The Ace with a Glass Heart',
-    ability: 'Power Spiking through Three-Man Blocks',
-    description: 'Karasuno’s official ace with the physique of a viking and the gentle soul of an artist. Once he overcomes his inner doubts, his spikes pierce through any opponent.',
-    quote: 'I have my reliable teammates behind me!',
+    ability: 'Heavy Power Spikes & Delayed-Timing Swings',
+    description:
+      'Karasuno’s third-year ace whose intimidating build hides a gentle, self-doubting heart. Once he trusts the teammates behind him, his swings carry unstoppable force.',
+    playingStyle:
+      'Drives straight through disciplined three-man blocks with sheer airborne power, a forceful jump serve, and deliberate mid-air timing adjustments in tight rallies.',
     previewImage: '/assets/aistudio/asahiprev.webp',
     artworkImage: '/assets/aistudio/asahiart.webp',
     previewFilename: 'asahiprev.webp',
     artworkFilename: 'asahiart.webp',
     image: '/assets/aistudio/asahiprev.webp',
-    title: 'Asahi Azumane',
-    stats: { power: 5, jump: 4, stamina: 3, technique: 3, speed: 3, intelligence: 3 }
+    title: 'Asahi Azumane'
   },
   {
     id: 'kenma',
@@ -72,6 +88,11 @@ export const CHARACTERS = [
     position: 'Setter',
     team: 'Nekoma High',
     school: 'Nekoma High',
+    ability: 'Tactical Observation & Deceptive Disguised Sets',
+    description:
+      'Nekoma’s second-year setter, described by Kuroo as the team’s brain and heart. Reserved and averse to wasting energy, he reads volleyball like a real-time strategy game.',
+    playingStyle:
+      'Conserves stamina through sharp anticipation rather than speed—studying blockers’ eyes and habits to spring subtle traps and sustain Nekoma’s relentless ball control.',
     previewImage: '/assets/aistudio/kenmaprev.webp',
     artworkImage: '/assets/aistudio/kenmaart.webp',
     previewFilename: 'kenmaprev.webp',
@@ -87,17 +108,17 @@ export const CHARACTERS = [
     position: 'Wing Spiker',
     team: 'Karasuno High',
     school: 'Karasuno High',
-    role: 'The Passionate Engine',
-    ability: 'Cross-Shot Spikes Under Extreme Pressure',
-    description: 'Loud, aggressive, and fiercely loyal. Tanaka never backs down from a mental duel and delivers clutch line shots when Karasuno needs grit the most.',
-    quote: 'Keep your heads high! Volleyball is a sport where you’re always looking up!',
+    ability: 'Extreme Cross Shots & Sharp Line Cuts',
+    description:
+      'Loud, fiercely loyal, and fearless on the left wing. Tanaka acts as Karasuno’s emotional spark, refusing to yield even when momentum turns against the team.',
+    playingStyle:
+      'Thrives under pressure with unshakable mental poise—carving extreme inner cross-court angles and crisp line shots when Karasuno needs a momentum-shifting point.',
     previewImage: '/assets/aistudio/tanakaprev.webp',
     artworkImage: '/assets/aistudio/tanakaart.webp',
     previewFilename: 'tanakaprev.webp',
     artworkFilename: 'tanakaart.webp',
     image: '/assets/aistudio/tanakaprev.webp',
-    title: 'Ryunosuke Tanaka',
-    stats: { power: 4, jump: 4, stamina: 4, technique: 3, speed: 4, intelligence: 3 }
+    title: 'Ryunosuke Tanaka'
   },
   {
     id: 'yamaguchi',
@@ -107,26 +128,31 @@ export const CHARACTERS = [
     position: 'Middle Blocker / Pinch Server',
     team: 'Karasuno High',
     school: 'Karasuno High',
-    role: 'The Developing Pinch Server',
-    ability: 'Floating Jump Serve',
-    description: 'Initially lacking confidence compared to his peers, Yamaguchi trained relentlessly to master the floating serve, transforming into Karasuno’s dependable secret weapon.',
-    quote: 'One point! I’ll score this point with my serve!',
+    ability: 'Jump Float Serve',
+    description:
+      'Initially unsure of his place beside Karasuno’s standout first-years, Yamaguchi trained relentlessly outside club hours to forge a crucial weapon from the service line.',
+    playingStyle:
+      'Enters decisive rotations as Karasuno’s pinch server, delivering unpredictable, spinless jump floaters that dip sharply into seams to break opposing rhythm.',
     previewImage: '/assets/aistudio/yamaprev.webp',
     artworkImage: '/assets/aistudio/yamaart.webp',
     previewFilename: 'yamaprev.webp',
     artworkFilename: 'yamaart.webp',
     image: '/assets/aistudio/yamaprev.webp',
-    title: 'Tadashi Yamaguchi',
-    stats: { power: 2, jump: 3, stamina: 3, technique: 3, speed: 3, intelligence: 3 }
+    title: 'Tadashi Yamaguchi'
   },
   {
     id: 'oikawa',
     name: 'Toru Oikawa',
     japaneseName: '及川 徹',
     number: '1',
-    position: 'Setter',
+    position: 'Setter / Captain',
     team: 'Aoba Johsai High',
     school: 'Aoba Johsai High',
+    ability: 'Power Jump Serve & Spiker-Maximizing Sets',
+    description:
+      'Aoba Johsai’s third-year captain and Kageyama’s former junior-high upperclassman. Lacking natural prodigy status, he refined his craft through obsessive study and resolve.',
+    playingStyle:
+      'Dictates match tempo with lethal jump serves and total court command—drawing the absolute peak out of every teammate, even from deep outside the court.',
     previewImage: '/assets/aistudio/oikawaprev.webp',
     artworkImage: '/assets/aistudio/oikawaart.webp',
     previewFilename: 'oikawaprev.webp',
@@ -142,17 +168,17 @@ export const CHARACTERS = [
     position: 'Middle Blocker',
     team: 'Karasuno High',
     school: 'Karasuno High',
-    role: 'The Calculated Reader',
-    ability: 'Analytical Blocking & Tactical Ball Touch',
-    description: 'Tall, analytical, and sardonic. Tsukishima uses cold calculation and spatial reading to shut down opposing monster spikers with surgical precision.',
-    quote: 'It’s just club activities. Why get so worked up?',
+    ability: 'Read Blocking & Tactical One-Touches',
+    description:
+      'Tall, sardonic, and keenly observant. Tsukishima turns detached skepticism into disciplined front-line leadership, becoming Karasuno’s defensive focal point.',
+    playingStyle:
+      'Waits calmly rather than chasing decoys—timing read blocks to seal off sharp hitting lanes, earn controlled one-touches, and frustrate powerhouse aces.',
     previewImage: '/assets/aistudio/tsukiprev.webp',
     artworkImage: '/assets/aistudio/tsukiart.webp',
     previewFilename: 'tsukiprev.webp',
     artworkFilename: 'tsukiart.webp',
     image: '/assets/aistudio/tsukiprev.webp',
-    title: 'Kei Tsukishima',
-    stats: { power: 3, jump: 4, stamina: 3, technique: 4, speed: 3, intelligence: 5 }
+    title: 'Kei Tsukishima'
   },
   {
     id: 'hinata',
@@ -162,17 +188,17 @@ export const CHARACTERS = [
     position: 'Middle Blocker',
     team: 'Karasuno High',
     school: 'Karasuno High',
-    role: 'The Ultimate Decoy',
-    ability: 'Freak Quick Attack & Extraterrestrial Jumping Ability',
-    description: 'Inspired by the "Little Giant" he saw on television, Hinata possesses phenomenal leaping power and boundless stamina. Despite his short stature, he soars above tall blockers alongside Kageyama.',
-    quote: 'Even if I’m not tall, I can jump!',
+    ability: 'Freak Quick Attack & Explosive Vertical Leap',
+    description:
+      'Inspired by Karasuno’s Little Giant, Hinata compensates for his short height with extraordinary jumping ability, tireless speed, and relentless hunger to stay on the court.',
+    playingStyle:
+      'Functions as Karasuno’s Ultimate Decoy—forcing blockers to commit across the net with blinding quick attacks while steadily growing his all-around floor awareness.',
     previewImage: '/assets/aistudio/hinatapreview.webp',
     artworkImage: '/assets/aistudio/hinataart.webp',
     previewFilename: 'hinatapreview.webp',
     artworkFilename: 'hinataart.webp',
     image: '/assets/aistudio/hinatapreview.webp',
-    title: 'Shoyo Hinata',
-    stats: { power: 3, jump: 5, stamina: 5, technique: 2, speed: 5, intelligence: 2 }
+    title: 'Shoyo Hinata'
   },
   {
     id: 'kuroo',
@@ -182,17 +208,17 @@ export const CHARACTERS = [
     position: 'Middle Blocker / Captain',
     team: 'Nekoma High',
     school: 'Nekoma High',
-    role: 'The Tactical Scheme Master',
-    ability: 'Personalized Blocking Formations & Read Blocks',
-    description: 'The cunning captain of Nekoma High. Known as the "conductor" of the blood-pact rivalry, Kuroo excels at psychological warfare and impenetrable defensive walls.',
-    quote: 'We are the body and blood. Smooth running and circulating oxygen.',
+    ability: 'Read Blocking & Complete Front-Court Control',
+    description:
+      'Nekoma’s composed, sharp-witted captain and Kenma’s lifelong friend. He embodies Nekoma’s unifying spirit while sharpening younger blockers across rival schools.',
+    playingStyle:
+      'Blends wide-reaching read blocks, a controlled jump serve, and smooth back-row receives—controlling space at the net with patient timing and psychological poise.',
     previewImage: '/assets/aistudio/kuroprev.webp',
     artworkImage: '/assets/aistudio/kuroart.webp',
     previewFilename: 'kuroprev.webp',
     artworkFilename: 'kuroart.webp',
     image: '/assets/aistudio/kuroprev.webp',
-    title: 'Tetsuro Kuroo',
-    stats: { power: 4, jump: 4, stamina: 4, technique: 5, speed: 4, intelligence: 5 }
+    title: 'Tetsuro Kuroo'
   },
   {
     id: 'daichi',
@@ -202,17 +228,17 @@ export const CHARACTERS = [
     position: 'Wing Spiker / Captain',
     team: 'Karasuno High',
     school: 'Karasuno High',
-    role: 'The Reliable Anchor',
-    ability: 'Impenetrable Reception & Unshakable Leadership',
-    description: 'The rock of Karasuno. Daichi keeps the hotheads in check, stabilizes team morale with fierce defensive receives, and holds the team together through every storm.',
-    quote: 'As long as I’m here, you guys are invincible!',
+    ability: 'Steadfast Serve Reception & Floor Defense',
+    description:
+      'The resolute third-year captain who kept Karasuno steady through its leanest years. Calm, authoritative, and dependable, he holds the team together under fire.',
+    playingStyle:
+      'Anchors Karasuno’s defense alongside Nishinoya—absorbing punishing serves and spikes into clean first passes while stabilizing everyone around him.',
     previewImage: '/assets/aistudio/daichiprev.webp',
     artworkImage: '/assets/aistudio/daichiart.webp',
     previewFilename: 'daichiprev.webp',
     artworkFilename: 'daichiart.webp',
     image: '/assets/aistudio/daichiprev.webp',
-    title: 'Daichi Sawamura',
-    stats: { power: 4, jump: 3, stamina: 4, technique: 4, speed: 3, intelligence: 4 }
+    title: 'Daichi Sawamura'
   },
   {
     id: 'sugawara',
@@ -222,26 +248,31 @@ export const CHARACTERS = [
     position: 'Setter / Vice-Captain',
     team: 'Karasuno High',
     school: 'Karasuno High',
-    role: 'The Calm Strategist',
-    ability: 'Tactical Double-Setter Plays & Morale Booster',
-    description: 'A gentle and perceptive vice-captain who understands every player’s psychological state. His court entries bring tactical pivots and a surge of cooperative energy.',
-    quote: 'Let’s connect this one last ball!',
+    ability: 'Relief Setting & Two-Setter Synchronized Offense',
+    description:
+      'Karasuno’s perceptive third-year vice-captain who reads every teammate’s mindset. Yielding the starting spot without bitterness, he stays ready to turn tight sets around.',
+    playingStyle:
+      'Disrupts opposing blocks with calm tempo changes, coordinated two-setter formations, and precise communication that restores composure to the floor.',
     previewImage: '/assets/aistudio/sugaprev.webp',
     artworkImage: '/assets/aistudio/sugaart.webp',
     previewFilename: 'sugaprev.webp',
     artworkFilename: 'sugaart.webp',
     image: '/assets/aistudio/sugaprev.webp',
-    title: 'Koshi Sugawara',
-    stats: { power: 2, jump: 3, stamina: 3, technique: 4, speed: 3, intelligence: 5 }
+    title: 'Koshi Sugawara'
   },
   {
     id: 'iwaizumi',
     name: 'Hajime Iwaizumi',
     japaneseName: '岩泉 一',
     number: '4',
-    position: 'Wing Spiker',
+    position: 'Wing Spiker / Ace',
     team: 'Aoba Johsai High',
     school: 'Aoba Johsai High',
+    ability: 'Clutch Power Spikes & All-Around Coverage',
+    description:
+      'Aoba Johsai’s third-year ace, vice-captain, and Oikawa’s childhood friend. Stoic and fiercely grounded, he keeps Seijoh steady whenever pressure mounts.',
+    playingStyle:
+      'Breaks tight walls with decisive mid-air power while pairing relentless floor defense with unshakable composure in must-win rallies.',
     previewImage: '/assets/aistudio/iwazumiprev.webp',
     artworkImage: '/assets/aistudio/iwazumiart.webp',
     previewFilename: 'iwazumiprev.webp',
@@ -257,17 +288,17 @@ export const CHARACTERS = [
     position: 'Libero',
     team: 'Karasuno High',
     school: 'Karasuno High',
-    role: 'Karasuno’s Guardian Deity',
-    ability: 'Rolling Thunder Receive & Foot Save Mastery',
-    description: 'Fearless, electrifying, and fiercely protective of his team. Nishinoya treats every loose ball as a live mission, keeping the ball alive with unmatched defensive reflexes.',
-    quote: 'Leave the reception to me. You guys focus entirely on scoring!',
+    ability: 'Reflex Digs & Libero Back-Row Jump Set',
+    description:
+      'Karasuno’s fiery second-year "Guardian Deity" and former junior-high Best Libero. Fearless and electric, he protects the floor so teammates can attack freely.',
+    playingStyle:
+      'Meets scorching hits with split-second instincts—pulling off Rolling Thunder saves, last-gasp foot digs, and overhead jump sets from behind the attack line.',
     previewImage: '/assets/aistudio/noyaprev.webp',
     artworkImage: '/assets/aistudio/noyaart.webp',
     previewFilename: 'noyaprev.webp',
     artworkFilename: 'noyaart.webp',
     image: '/assets/aistudio/noyaprev.webp',
-    title: 'Yu Nishinoya',
-    stats: { power: 2, jump: 4, stamina: 5, technique: 4, speed: 5, intelligence: 4 }
+    title: 'Yu Nishinoya'
   },
   {
     id: 'kageyama',
@@ -277,17 +308,17 @@ export const CHARACTERS = [
     position: 'Setter',
     team: 'Karasuno High',
     school: 'Karasuno High',
-    role: 'The King of the Court',
-    ability: 'Absolute Precision Set & Tactical Court Vision',
-    description: 'A genius setter once burdened by his autocratic nickname. Through Karasuno and Hinata, he learned to trust his spikers and became the beating heart of the team’s offense.',
-    quote: 'The ball will be wherever you want it to be.',
+    ability: 'Pinpoint Setting & Full-Court Spatial Precision',
+    description:
+      'Once burdened by the "King of the Court" label, Kageyama discovers true trust at Karasuno, pairing prodigy-level precision with a growing bond to his spikers.',
+    playingStyle:
+      'Drives Karasuno’s offense with razor-sharp quick sets, blistering jump serves, and fearless setter dumps whenever blockers lose discipline.',
     previewImage: '/assets/aistudio/kageyamapreview.webp',
     artworkImage: '/assets/aistudio/kageyamaart.webp',
     previewFilename: 'kageyamapreview.webp',
     artworkFilename: 'kageyamaart.webp',
     image: '/assets/aistudio/kageyamapreview.webp',
-    title: 'Tobio Kageyama',
-    stats: { power: 4, jump: 4, stamina: 4, technique: 5, speed: 4, intelligence: 5 }
+    title: 'Tobio Kageyama'
   }
 ];
 
@@ -297,38 +328,38 @@ export const RIVALRIES = [
     title: 'Karasuno vs Nekoma High',
     subtitle: 'The Dumpster Battle (ゴミ捨て場の決戦)',
     schools: 'Karasuno (Crows) vs Nekoma (Cats)',
-    description: 'The legendary matchup between two perennial rivals who could never meet on the national stage in official tournament play until Spring High Nationals. Rooted in their coaches’ enduring bond.',
-    keyMoment: 'The epic rally at Nationals where Hinata and Kenma exchanged breathless smiles, realizing volleyball was more fun than they ever imagined.',
+    description: 'For years, Karasuno and Nekoma met across practice courts. At Nationals, the crows and cats finally faced each other in a match with no second chances.',
+    keyMoment: 'Kenma, who had always treated volleyball like a puzzle, finds himself completely absorbed in the match he shares with Hinata.',
     colorTheme: 'from-[#F26A21] to-[#D92B2B]',
     image: '/assets/aistudio/01_karasuno_vs_nekoma_d2ad5be3.webp'
   },
   {
     id: 'aobajohsai',
     title: 'Karasuno vs Aoba Johsai',
-    subtitle: 'The Battle of Setters & Strategy',
+    subtitle: 'The Weight of a Rematch',
     schools: 'Karasuno vs Aoba Johsai (Seijoh)',
-    description: 'Led by the Grand King Tooru Oikawa, Seijoh represents refined teamwork, complete spatial awareness, and devastatingly lethal jump serves that tested Karasuno’s resilience.',
-    keyMoment: 'The heart-stopping Interhigh and Spring High prefecture qualifiers where Karasuno finally broke Seijoh’s defensive wall in grueling three-set thrillers.',
+    description: 'Led by Toru Oikawa, Aoba Johsai knows how to bring the best out of every player. For Karasuno, facing Seijoh means confronting the team that ended their Interhigh run.',
+    keyMoment: 'After their Interhigh defeat, Karasuno earns a second chance in the Spring High qualifiers and finally overcomes Seijoh in the semifinals.',
     colorTheme: 'from-[#1E3A8A] to-[#3B82F6]',
     image: '/assets/aistudio/02_karasuno_vs_aoba_johsai_2bcab3ef.webp'
   },
   {
     id: 'shiratorizawa',
     title: 'Karasuno vs Shiratorizawa Academy',
-    subtitle: 'Absolute Power vs Tenacious Defense',
+    subtitle: 'Power Against Possibility',
     schools: 'Karasuno vs Shiratorizawa Academy',
-    description: 'A clash of philosophies: Ushijima’s brute left-handed powerhouse spikes representing absolute individual might versus Karasuno’s interconnected swarm of unpredictable crows.',
-    keyMoment: 'Tsukishima’s brilliant read block shutting down Ushijima in the fifth set, paving the way for Karasuno’s historic triumph to reach Nationals.',
+    description: 'Wakatoshi Ushijima brings overwhelming power to every attack. Karasuno answers with a defence built on patience, observation and trust.',
+    keyMoment: "After studying Ushijima's attacks, Tsukishima finally shuts him down with a perfectly timed block to win the second set.",
     colorTheme: 'from-[#7C3AED] to-[#4F46E5]',
     image: '/assets/aistudio/03_karasuno_vs_shiratorizawa_8f71ed89.webp'
   },
   {
     id: 'inarizaki',
     title: 'Karasuno vs Inarizaki High',
-    subtitle: 'The Battle of Champions & Twin Attack',
+    subtitle: 'An Attack Reflected',
     schools: 'Karasuno vs Inarizaki High',
-    description: 'Facing the powerhouse school featuring the Atsumu and Osamu Miya twin quick attack and relentless crowd pressure during the second round of Nationals.',
-    keyMoment: 'Hinata successfully executing a flying mid-air receive, turning defense into immediate offense and stunning the national giants.',
+    description: "At Nationals, the Miya twins turn Karasuno's signature quick attack against them. Hinata and Kageyama suddenly find themselves facing a version of their own greatest weapon.",
+    keyMoment: 'Hinata reads the attack and delivers a clean receive, showing how far he has come as a complete volleyball player.',
     colorTheme: 'from-[#0F172A] to-[#B45309]',
     image: '/assets/aistudio/04_karasuno_vs_inarizaki_00038768.webp'
   }
@@ -339,49 +370,49 @@ export const TIMELINE = [
     phase: 'Chapter 1',
     title: 'The Spark of Flight',
     date: 'Junior High School Era',
-    description: 'Shoyo Hinata catches a glimpse of a tiny volleyball player soaring through the television screen—dubbed the "Little Giant"—igniting an unquenchable passion for the game.',
+    description: 'A glimpse of the Little Giant on television gives Shoyo Hinata a dream of his own: to stand on the same court and soar above the net.',
     image: '/assets/aistudio/spark_of_flight_994edd94.webp'
   },
   {
     phase: 'Chapter 2',
-    title: 'The King of the Court Clash',
+    title: 'The First Rival',
     date: 'Junior High Prefectural Tournament',
-    description: 'Playing with a makeshift team of friends, Hinata faces genius setter Tobio Kageyama. Despite a crushing defeat, Hinata vows to surpass Kageyama on the court.',
+    description: 'Hinata enters his first official tournament with a team assembled from friends. Across the net stands Tobio Kageyama, the setter he vows to defeat.',
     image: '/assets/aistudio/king_of_court_clash_515706c0.webp'
   },
   {
     phase: 'Chapter 3',
-    title: 'Landing at Karasuno High',
+    title: 'Together at Karasuno',
     date: 'Spring Term Admission',
-    description: 'Hinata enrolls at Karasuno High, eager to join the volleyball club. To his absolute shock, Tobio Kageyama stands in the very same club gym.',
+    description: 'Hinata arrives at Karasuno ready for a fresh start. Waiting inside the gym is the very rival he had sworn to beat.',
     image: '/assets/aistudio/karasuno-high_0b3b5f3e.webp'
   },
   {
     phase: 'Chapter 4',
     title: 'The Birth of the Freak Quick',
     date: 'Internal Practice Match',
-    description: 'Initially at odds, Hinata and Kageyama forge an unprecedented symbiotic trust. Kageyama harnesses Hinata’s explosive jump with pinpoint blind sets, creating the legendary Freak Quick.',
+    description: 'Hinata closes his eyes and swings with everything he has. Kageyama delivers the ball directly into his path. Their first extraordinary partnership takes shape.',
     image: '/assets/aistudio/birth_of_quick_freak_e36ed78c.webp'
   },
   {
     phase: 'Chapter 5',
-    title: 'The Fallen Crows Re-Soar',
+    title: 'The Crows Take Flight',
     date: 'Interhigh Preliminaries',
-    description: 'Veterans Daichi, Sugawara, and Asahi reunite on the court alongside fierce newcomers Nishinoya, Tanaka, and Tsukishima, breathing new life into the legendary Karasuno name.',
+    description: "With Asahi back on the court and Nishinoya protecting the floor, Karasuno enters the Interhigh qualifiers determined to reclaim its place among Miyagi's strongest teams.",
     image: '/assets/aistudio/fallen_crows_resoar_1cb85940.webp'
   },
   {
     phase: 'Chapter 6',
-    title: 'Conquering Shiratorizawa',
+    title: 'Five Sets to Nationals',
     date: 'Spring High Representative Finals',
-    description: 'In an epic five-set war against prefectural titans Shiratorizawa, Karasuno triumphs through collective grit, securing their long-awaited ticket to Nationals.',
+    description: 'Against Shiratorizawa, every point demands something more. After five exhausting sets, Karasuno earns its long-awaited return to Nationals.',
     image: '/assets/aistudio/conquering_shiratorizawa_5e15285b.webp'
   },
   {
     phase: 'Chapter 7',
-    title: 'The National Stage & The Dumpster Battle',
+    title: 'The Dumpster Battle',
     date: 'All-Japan Volleyball Tournament',
-    description: 'Karasuno battles through elite national opponents, culminating in the historic Dumpster Battle against Nekoma High at Tokyo Metropolitan Gymnasium.',
+    description: 'At the Spring High Nationals, Karasuno and Nekoma finally meet in an official match. Years of practice games and rivalry lead to a court where only one team can move forward.',
     image: '/assets/aistudio/nationalstage_dumpster_battle_26039ed7.webp'
   }
 ];
@@ -481,7 +512,7 @@ export const QUIZ_QUESTIONS = [
     question: 'What is the mascot animal associated with Karasuno High School?',
     options: ['Cats', 'Crows', 'Eagles', 'Owls'],
     correct: 1,
-    explanation: 'Karasuno translates to "Crow", hence their team banner "Fly" and the caw of the crows.'
+    explanation: "The crow is Karasuno's team symbol, reflected in its imagery and the team's call to fly."
   },
   {
     id: 4,
@@ -521,9 +552,9 @@ export const QUIZ_QUESTIONS = [
   {
     id: 9,
     question: 'Who is the genius setter and captain of Aoba Johsai High?',
-    options: ['Tetsuro Kuroo', 'Kotaro Bokuto', 'Tooru Oikawa', 'Wakatoshi Ushijima'],
+    options: ['Tetsuro Kuroo', 'Kotaro Bokuto', 'Toru Oikawa', 'Wakatoshi Ushijima'],
     correct: 2,
-    explanation: 'Tooru Oikawa is the charismatic captain and master setter of Aoba Johsai (Seijoh).'
+    explanation: 'Toru Oikawa is the charismatic captain and master setter of Aoba Johsai (Seijoh).'
   },
   {
     id: 10,

@@ -147,6 +147,7 @@ export default function Navbar() {
   const [activeSection, setActiveSection] = useState('');
   const [isScrolled, setIsScrolled] = useState(false);
 
+  const islandRef = useRef(null);
   const brandRef = useRef(null);
   const controlsRef = useRef(null);
   const topBarRef = useRef(null);
@@ -155,10 +156,11 @@ export default function Navbar() {
   const firstLinkRef = useRef(null);
 
   const [metrics, setMetrics] = useState({
-    collapsedWidth: 274,
-    collapsedHeight: 54,
+    collapsedWidth: 288,
+    collapsedHeight: 56,
     expandedWidth: 400,
-    panelHeight: 332,
+    panelHeight: 344,
+    maxPanelHeight: 420,
     measured: false,
   });
 
@@ -167,33 +169,38 @@ export default function Navbar() {
   const measureIsland = useCallback(() => {
     if (typeof window === 'undefined') return;
     const vw = window.innerWidth || 390;
+    const vh = window.visualViewport?.height || window.innerHeight || 800;
     const isSm = vw >= 640;
 
     // Horizontal padding + deliberate breathing space between Haikyuu!! brand and control cluster
-    const horizontalPadding = isSm ? 24 : 20;
+    const horizontalPadding = isSm ? 22 : 18;
     const middleGap = isSm ? 44 : 28;
 
     const brandW = brandRef.current
       ? Math.ceil(brandRef.current.getBoundingClientRect().width)
-      : 122;
+      : 128;
     const controlsW = controlsRef.current
       ? Math.ceil(controlsRef.current.getBoundingClientRect().width)
-      : 84;
+      : 94;
     const barH = topBarRef.current
       ? Math.ceil(topBarRef.current.getBoundingClientRect().height)
       : isSm
-        ? 56
-        : 52;
-    const panelH = panelRef.current
+        ? 60
+        : 56;
+    const rawPanelH = panelRef.current
       ? Math.ceil(panelRef.current.scrollHeight)
-      : 332;
+      : 344;
+
+    const topOffset = isSm ? 16 : 12;
+    const bottomMargin = isSm ? 16 : 12;
+    const maxPanelH = Math.max(120, Math.floor(vh - topOffset - bottomMargin - barH));
+    const panelH = Math.min(rawPanelH, maxPanelH);
 
     const collapsedW = Math.min(vw - 24, brandW + controlsW + middleGap + horizontalPadding);
-    const expandedW = Math.min(vw - 24, isSm ? 440 : 400);
+    const expandedW = Math.min(vw - 24, isSm ? 444 : 400);
 
     // Keep --nav-height pinned to the collapsed pill footprint so expanding
     // the Dynamic Island never pushes sticky gallery stacks or scroll targets.
-    const topOffset = isSm ? 16 : 12;
     const navFootprint = topOffset + barH;
     document.documentElement.style.setProperty('--nav-height', `${navFootprint}px`);
 
@@ -203,7 +210,8 @@ export default function Navbar() {
         prev.collapsedWidth === collapsedW &&
         prev.collapsedHeight === barH &&
         prev.expandedWidth === expandedW &&
-        prev.panelHeight === panelH
+        prev.panelHeight === panelH &&
+        prev.maxPanelHeight === maxPanelH
       ) {
         return prev;
       }
@@ -212,6 +220,7 @@ export default function Navbar() {
         collapsedHeight: barH,
         expandedWidth: expandedW,
         panelHeight: panelH,
+        maxPanelHeight: maxPanelH,
         measured: true,
       };
     });
@@ -228,10 +237,12 @@ export default function Navbar() {
       if (panelRef.current) ro.observe(panelRef.current);
     }
     window.addEventListener('resize', measureIsland, { passive: true });
+    window.visualViewport?.addEventListener('resize', measureIsland, { passive: true });
     return () => {
       window.cancelAnimationFrame(rafId);
       if (ro) ro.disconnect();
       window.removeEventListener('resize', measureIsland);
+      window.visualViewport?.removeEventListener('resize', measureIsland);
     };
   }, [measureIsland]);
 
@@ -296,12 +307,37 @@ export default function Navbar() {
 
   useEffect(() => {
     if (!menuOpen) return;
+    if (panelRef.current) {
+      panelRef.current.scrollTop = 0;
+    }
+
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         setMenuOpen(false);
         menuButtonRef.current?.focus();
+        return;
+      }
+
+      if (e.key === 'Tab' && islandRef.current) {
+        const focusable = Array.from(
+          islandRef.current.querySelectorAll(
+            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.getAttribute('tabindex') !== '-1');
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
+
     window.addEventListener('keydown', handleKeyDown);
     const focusTimer = window.setTimeout(() => {
       firstLinkRef.current?.focus({ preventScroll: true });
@@ -375,6 +411,7 @@ export default function Navbar() {
     <>
       <header className="fixed top-3 sm:top-4 inset-x-0 z-50 flex justify-center px-3 pointer-events-none">
         <motion.div
+          ref={islandRef}
           initial={false}
           animate={
             metrics.measured
@@ -399,14 +436,14 @@ export default function Navbar() {
           {/* Persistent Top Pill Bar */}
           <div
             ref={topBarRef}
-            className="relative z-20 flex items-center justify-between gap-7 sm:gap-11 h-[52px] sm:h-[56px] pl-2.5 sm:pl-3 pr-2 sm:pr-2.5"
+            className="relative z-20 flex items-center justify-between gap-7 sm:gap-11 h-[56px] sm:h-[60px] pl-2 sm:pl-2.5 pr-1.5 sm:pr-2"
           >
             {/* Brand: Haikyuu emblem + wordmark */}
             <a
               ref={brandRef}
               href="#"
               onClick={(e) => handleAnchorClick(e, '#')}
-              className="inline-flex items-center gap-2.5 group whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)] rounded-full pr-1"
+              className="inline-flex items-center gap-2.5 min-h-[44px] group whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)] rounded-full pr-1.5"
             >
               <motion.span
                 aria-hidden="true"
@@ -417,7 +454,7 @@ export default function Navbar() {
                     : { scale: menuOpen ? 1.04 : 1 }
                 }
                 transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[var(--island-emblem-bg)] text-[var(--island-emblem-fg)] flex items-center justify-center font-jp text-sm font-bold transition-transform duration-150 group-hover:scale-105 group-active:scale-95 shrink-0"
+                className="w-10 h-10 sm:w-10 sm:h-10 rounded-full bg-[var(--island-emblem-bg)] text-[var(--island-emblem-fg)] flex items-center justify-center font-jp text-sm font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-transform duration-150 group-hover:scale-105 group-active:scale-95 shrink-0"
               >
                 烏
               </motion.span>
@@ -426,14 +463,14 @@ export default function Navbar() {
               </span>
             </a>
 
-            {/* Right Controls: Theme Toggle + Animated Menu Trigger */}
+            {/* Right Controls: Theme Toggle + Animated Menu Trigger (44x44px touch targets) */}
             <div
               ref={controlsRef}
               className="flex items-center gap-1.5 sm:gap-2 shrink-0"
             >
               <ThemeToggle
-                className="w-9 h-9 rounded-full island-theme-toggle inline-flex items-center justify-center active:scale-92 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)]"
-                iconClassName="w-[17px] h-[17px] text-[var(--island-switch-fg)]"
+                className="w-11 h-11 rounded-full island-theme-toggle inline-flex items-center justify-center active:scale-92 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)]"
+                iconClassName="w-[18px] h-[18px] text-[var(--island-switch-fg)]"
               />
 
               <button
@@ -443,9 +480,9 @@ export default function Navbar() {
                 aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={menuOpen}
                 aria-controls="dynamic-island-menu"
-                className={`w-9 h-9 rounded-full island-icon-btn inline-flex items-center justify-center active:scale-92 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)] ${
+                className={`w-11 h-11 rounded-full island-icon-btn inline-flex items-center justify-center active:scale-92 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)] ${
                   menuOpen
-                    ? '!bg-[var(--island-accent-soft)] !border-[var(--island-accent-border)] !text-[var(--island-accent)]'
+                    ? '!bg-[var(--island-accent-soft)] !border-[var(--island-accent-border)] !text-[var(--island-accent-text)]'
                     : ''
                 }`}
               >
@@ -468,7 +505,7 @@ export default function Navbar() {
             </motion.div>
           </div>
 
-          {/* Expandable Navigation Body (always mounted so open & close morph continuously) */}
+          {/* Expandable Navigation Body (scrollable on short viewports & landscape phones) */}
           <motion.nav
             ref={panelRef}
             id="dynamic-island-menu"
@@ -477,8 +514,11 @@ export default function Navbar() {
             inert={!menuOpen}
             initial={false}
             animate={menuOpen ? 'open' : 'closed'}
-            style={{ width: metrics.measured ? metrics.expandedWidth : '100%' }}
-            className={`absolute left-1/2 -translate-x-1/2 top-[52px] sm:top-[56px] z-10 px-3 pb-3 pt-0.5 ${
+            style={{
+              width: metrics.measured ? metrics.expandedWidth : '100%',
+              maxHeight: metrics.maxPanelHeight,
+            }}
+            className={`absolute left-1/2 -translate-x-1/2 top-[56px] sm:top-[60px] z-10 px-3 pb-3 pt-0.5 overflow-y-auto overflow-x-hidden overscroll-contain ${
               menuOpen ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
@@ -505,7 +545,7 @@ export default function Navbar() {
 
             <motion.ul
               variants={MENU_LIST_VARIANTS}
-              className="flex flex-col gap-0.5"
+              className="flex flex-col gap-1"
             >
               {NAV_ITEMS.map((item, idx) => {
                 const isActive = activeSection === item.id;
@@ -517,17 +557,17 @@ export default function Navbar() {
                       onClick={(e) => handleAnchorClick(e, item.id)}
                       aria-current={isActive ? 'page' : undefined}
                       tabIndex={menuOpen ? 0 : -1}
-                      className={`group relative min-h-[44px] px-3.5 rounded-[14px] flex items-center justify-between transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)] ${
+                      className={`group relative min-h-[44px] px-3.5 rounded-[14px] border flex items-center justify-between transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--island-accent)] ${
                         isActive
-                          ? 'text-[var(--island-accent)] bg-[var(--island-accent-soft)]'
-                          : 'text-[var(--island-text)] hover:bg-[var(--island-hover)]'
+                          ? 'text-[var(--island-accent-text)] bg-[var(--island-accent-soft)] border-[var(--island-accent-border)]'
+                          : 'border-transparent text-[var(--island-text)] hover:bg-[var(--island-hover)]'
                       }`}
                     >
                       <span className="inline-flex items-center gap-3 min-w-0">
                         <span
                           className={`font-mono text-[11px] tabular-nums tracking-[0.04em] transition-colors duration-150 ${
                             isActive
-                              ? 'text-[var(--island-accent)]'
+                              ? 'text-[var(--island-accent-text)] font-semibold'
                               : 'text-[var(--island-text-muted)] group-hover:text-[var(--island-text-secondary)]'
                           }`}
                         >
@@ -538,17 +578,21 @@ export default function Navbar() {
                         </span>
                       </span>
 
-                      <span className="inline-flex items-center gap-1.5 shrink-0">
+                      <span className="inline-flex items-center gap-2 shrink-0">
                         {isActive && (
-                          <span className="text-[11px] font-mono text-[var(--island-accent)] tracking-[0.02em]">
-                            Current
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[var(--island-accent-text)] tracking-[0.02em]">
+                            <span
+                              aria-hidden="true"
+                              className="w-1.5 h-1.5 rounded-full bg-[var(--island-accent)]"
+                            />
+                            <span>Current</span>
                           </span>
                         )}
                         <ArrowUpRight
                           aria-hidden="true"
                           className={`w-4 h-4 transition-transform duration-200 ${
                             isActive
-                              ? 'text-[var(--island-accent)]'
+                              ? 'text-[var(--island-accent-text)]'
                               : 'text-[var(--island-text-muted)] opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5'
                           }`}
                         />
@@ -561,7 +605,7 @@ export default function Navbar() {
 
             <motion.div
               variants={FOOTER_CTA_VARIANTS}
-              className="mt-2 pt-2.5 border-t border-[var(--island-divider)]"
+              className="mt-2.5 pt-2.5 border-t border-[var(--island-divider)]"
             >
               <BlobButton
                 href="#quiz"

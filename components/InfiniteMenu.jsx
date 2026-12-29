@@ -181,7 +181,9 @@ const InfiniteMenu = forwardRef(({
   theme = 'dark',
   accentColor,
   backgroundColor,
+  paused = false,
   onActiveChange,
+  onFocusCandidate,
   onItemClick,
   onMovementChange,
   onInteractionCancel,
@@ -212,16 +214,31 @@ const InfiniteMenu = forwardRef(({
     dim: clamp(dim, 0, 1),
     intro,
     showInfo,
+    paused: Boolean(paused),
     theme: theme === 'light' ? 'light' : 'dark'
   };
   const settingsRef = useRef(settings);
   const itemsRef = useRef(items);
-  const callbacksRef = useRef({ onActiveChange, onItemClick, onMovementChange, onInteractionCancel, onWebGLError });
+  const callbacksRef = useRef({
+    onActiveChange,
+    onFocusCandidate,
+    onItemClick,
+    onMovementChange,
+    onInteractionCancel,
+    onWebGLError
+  });
 
   useEffect(() => {
     settingsRef.current = settings;
     itemsRef.current = items;
-    callbacksRef.current = { onActiveChange, onItemClick, onMovementChange, onInteractionCancel, onWebGLError };
+    callbacksRef.current = {
+      onActiveChange,
+      onFocusCandidate,
+      onItemClick,
+      onMovementChange,
+      onInteractionCancel,
+      onWebGLError
+    };
   });
 
   useImperativeHandle(ref, () => ({
@@ -236,8 +253,8 @@ const InfiniteMenu = forwardRef(({
       engineRef.current?.endExternalDrag?.(pointerId, clientX, clientY, cancelled),
     navigateDirection: (direction, pointerType) =>
       engineRef.current?.navigateDirection?.(direction, pointerType),
-    navigateToItem: (itemIndex, pointerType) =>
-      engineRef.current?.navigateToItem?.(itemIndex, pointerType),
+    navigateToItem: (itemIndex, pointerType, instant = false) =>
+      engineRef.current?.navigateToItem?.(itemIndex, pointerType, instant),
     wake: () => engineRef.current?.wake?.()
   }), []);
 
@@ -404,6 +421,7 @@ const InfiniteMenu = forwardRef(({
       target: -1,
       front: 0,
       shown: -1,
+      candidate: settingsRef.current.initialIndex,
       moving: true,
       reveal: 0,
       hovered: false,
@@ -425,6 +443,12 @@ const InfiniteMenu = forwardRef(({
       const s = settingsRef.current;
       const items = Math.max(1, itemsRef.current.length);
       if (s.count === state.count && items === state.itemCount) return;
+      const prevActiveItem =
+        state.initializedOrientation && state.assign.length > 0
+          ? (state.candidate >= 0 ? state.candidate : (state.assign[state.front] ?? 0)) % items
+          : items > 0
+            ? ((s.initialIndex % items) + items) % items
+            : 0;
       state.count = s.count;
       state.itemCount = items;
       state.tiles = sphere(s.count);
@@ -492,9 +516,40 @@ const InfiniteMenu = forwardRef(({
         state.front = first;
         state.initializedOrientation = true;
       } else {
-        state.front = nearest();
-        if (state.target >= state.tiles.length) {
+        // Preserve the currently focused player cleanly across responsive lattice rebuilds
+        let bestTile = -1;
+        let bestZ = -Infinity;
+        for (let i = 0; i < state.tiles.length; i++) {
+          if (state.assign[i] !== prevActiveItem) continue;
+          const z = rotate(state.orientation, state.tiles[i])[2];
+          if (z > bestZ) {
+            bestZ = z;
+            bestTile = i;
+          }
+        }
+        if (bestTile >= 0) {
+          const targetVec = normalize(state.tiles[bestTile]);
+          const rotAxis = cross(targetVec, FRONT);
+          const rotAxisLen = Math.hypot(rotAxis[0], rotAxis[1], rotAxis[2]);
+          const rotAngle = Math.acos(clamp(dot(targetVec, FRONT), -1, 1));
+          let qToFront = [0, 0, 0, 1];
+          if (rotAxisLen > 1e-6) {
+            qToFront = quatNormalize(quatAxisAngle(normalize(rotAxis), rotAngle));
+          } else if (targetVec[2] < 0) {
+            qToFront = [0, 1, 0, 0];
+          }
+          state.orientation = qToFront;
+          state.speed = 0;
           state.target = -1;
+          state.front = bestTile;
+          state.shown = prevActiveItem;
+          state.candidate = prevActiveItem;
+          state.moving = false;
+        } else {
+          state.front = nearest();
+          if (state.target >= state.tiles.length) {
+            state.target = -1;
+          }
         }
       }
     };
@@ -721,11 +776,23 @@ const InfiniteMenu = forwardRef(({
       return best;
     };
 
+    const emitCandidate = tileIndex => {
+      if (tileIndex < 0) return;
+      const list = itemsRef.current;
+      if (!list.length) return;
+      const idx = (state.assign[tileIndex] ?? 0) % list.length;
+      if (idx !== state.candidate) {
+        state.candidate = idx;
+        callbacksRef.current.onFocusCandidate?.(list[idx], idx);
+      }
+    };
+
     const goTo = index => {
       if (index < 0) return;
       state.target = index;
       state.speed = 0;
       state.idle = 0;
+      emitCandidate(index);
       wake();
     };
 
@@ -767,6 +834,7 @@ const InfiniteMenu = forwardRef(({
     const report = () => {
       const list = itemsRef.current;
       const index = list.length ? (state.assign[state.front] ?? 0) % list.length : 0;
+      emitCandidate(state.front);
       if (!state.moving && index !== state.shown) {
         state.shown = index;
         setActive(index);
@@ -776,7 +844,7 @@ const InfiniteMenu = forwardRef(({
 
     const frame = now => {
       raf = 0;
-      if (!alive || !visible) return;
+      if (!alive || !visible || settingsRef.current.paused) return;
       const s = settingsRef.current;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
       last = now;
@@ -822,6 +890,11 @@ const InfiniteMenu = forwardRef(({
           state.target = -1;
         }
         state.front = goal;
+        if (state.target >= 0) {
+          emitCandidate(state.target);
+        } else if (state.speed <= 0.22) {
+          emitCandidate(goal);
+        }
       }
 
       const settledAngle = Math.acos(clamp(rotate(state.orientation, state.tiles[state.front])[2], -1, 1));
@@ -938,8 +1011,25 @@ const InfiniteMenu = forwardRef(({
 
     const wake = () => {
       clearTimeout(timer);
-      if (raf || !alive || !visible) return;
+      if (raf || !alive || !visible || settingsRef.current.paused) return;
       raf = requestAnimationFrame(frame);
+    };
+
+    const pauseLoop = () => {
+      clearTimeout(timer);
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      last = 0;
+    };
+
+    const resumeLoop = () => {
+      if (!alive || settingsRef.current.paused) return;
+      last = 0;
+      resize();
+      retryFailedTiles();
+      wake();
     };
 
     const beginExternalDrag = (pointerId, clientX, clientY, pointerType = 'mouse') => {
@@ -997,7 +1087,7 @@ const InfiniteMenu = forwardRef(({
       }
     };
 
-    const navigateToItem = (itemIndex, pointerType = null) => {
+    const navigateToItem = (itemIndex, pointerType = null, instant = false) => {
       const list = itemsRef.current;
       if (!list.length || !state.tiles.length) return false;
       const targetItem = ((Math.round(itemIndex) % list.length) + list.length) % list.length;
@@ -1015,6 +1105,30 @@ const InfiniteMenu = forwardRef(({
       }
 
       if (bestTile < 0) return false;
+      if (instant) {
+        const targetVec = normalize(state.tiles[bestTile]);
+        const rotAxis = cross(targetVec, FRONT);
+        const rotAxisLen = Math.hypot(rotAxis[0], rotAxis[1], rotAxis[2]);
+        const rotAngle = Math.acos(clamp(dot(targetVec, FRONT), -1, 1));
+        let qToFront = [0, 0, 0, 1];
+        if (rotAxisLen > 1e-6) {
+          qToFront = quatNormalize(quatAxisAngle(normalize(rotAxis), rotAngle));
+        } else if (targetVec[2] < 0) {
+          qToFront = [0, 1, 0, 0];
+        }
+        state.orientation = qToFront;
+        state.speed = 0;
+        state.target = -1;
+        state.front = bestTile;
+        state.shown = targetItem;
+        emitCandidate(bestTile);
+        setActive(targetItem);
+        if (!settingsRef.current.paused) {
+          render();
+          wake();
+        }
+        return true;
+      }
       goTo(bestTile);
       return true;
     };
@@ -1285,9 +1399,12 @@ const InfiniteMenu = forwardRef(({
     engineRef.current = {
       loadItems,
       wake: () => {
+        if (settingsRef.current.paused) return;
         retryFailedTiles();
         wake();
       },
+      pauseLoop,
+      resumeLoop,
       getTilePx: () => state.tilePx,
       beginExternalDrag,
       moveExternalDrag,
@@ -1361,10 +1478,21 @@ const InfiniteMenu = forwardRef(({
     engineRef.current?.loadItems(items);
   }, [items]);
 
+  // Pause or resume the WebGL animation loop cleanly when Grid mode or offscreen pausing is active
+  useEffect(() => {
+    if (paused) {
+      engineRef.current?.pauseLoop?.();
+    } else {
+      engineRef.current?.resumeLoop?.();
+    }
+  }, [paused]);
+
   // Targeted wake: only invalidate the WebGL render loop when render-affecting props change
   // (items loading, pointer/keyboard input, resize, visibility, and context restore already call wake()).
   useEffect(() => {
-    engineRef.current?.wake();
+    if (!paused) {
+      engineRef.current?.wake();
+    }
   }, [
     count,
     tileSize,
@@ -1378,6 +1506,7 @@ const InfiniteMenu = forwardRef(({
     dim,
     intro,
     showInfo,
+    paused,
     theme,
     accentColor,
     backgroundColor

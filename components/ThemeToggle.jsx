@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Sun, Moon } from 'lucide-react';
-
 import { motion, AnimatePresence } from 'motion/react';
+import { usePrefersReducedMotion } from './MotionSystem';
 
 function subscribeTheme(callback) {
   if (typeof window === 'undefined') return () => {};
@@ -42,6 +42,9 @@ function applyTheme(isDark) {
 }
 
 export default function ThemeToggle({ className = '', iconClassName = '' }) {
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const transitionTimerRef = useRef(0);
+
   const isDark = useSyncExternalStore(
     subscribeTheme,
     getThemeSnapshot,
@@ -52,8 +55,33 @@ export default function ThemeToggle({ className = '', iconClassName = '' }) {
     applyTheme(isDark);
   }, [isDark]);
 
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current) {
+        window.clearTimeout(transitionTimerRef.current);
+        transitionTimerRef.current = 0;
+      }
+      if (typeof document !== 'undefined') {
+        document.documentElement.classList.remove('theme-switching');
+      }
+    };
+  }, []);
+
   const toggleTheme = () => {
     const nextDark = !isDark;
+    const root = document.documentElement;
+
+    if (!prefersReducedMotion) {
+      root.classList.add('theme-switching');
+      if (transitionTimerRef.current) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+      transitionTimerRef.current = window.setTimeout(() => {
+        root.classList.remove('theme-switching');
+        transitionTimerRef.current = 0;
+      }, 340);
+    }
+
     try {
       localStorage.setItem('haikyuu_theme', nextDark ? 'dark' : 'light');
     } catch {}
@@ -64,6 +92,10 @@ export default function ThemeToggle({ className = '', iconClassName = '' }) {
   const resolvedIconClass =
     iconClassName || 'w-[17px] h-[17px] text-[var(--accent-primary)]';
 
+  const iconTransition = prefersReducedMotion
+    ? { duration: 0.01 }
+    : { duration: 0.28, ease: [0.22, 1, 0.36, 1] };
+
   return (
     <button
       type="button"
@@ -72,34 +104,52 @@ export default function ThemeToggle({ className = '', iconClassName = '' }) {
       title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       className={
         className ||
-        'w-9 h-9 sm:w-10 sm:h-10 rounded-full theme-control inline-flex items-center justify-center active:scale-95 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]'
+        'w-10 h-10 rounded-full theme-control inline-flex items-center justify-center active:scale-95 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]'
       }
     >
-      <AnimatePresence mode="wait" initial={false}>
-        {isDark ? (
-          <motion.span
-            key="sun"
-            initial={{ rotate: -45, scale: 0.65, opacity: 0 }}
-            animate={{ rotate: 0, scale: 1, opacity: 1 }}
-            exit={{ rotate: 45, scale: 0.65, opacity: 0 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="inline-flex items-center justify-center"
-          >
-            <Sun className={resolvedIconClass} />
-          </motion.span>
-        ) : (
-          <motion.span
-            key="moon"
-            initial={{ rotate: 45, scale: 0.65, opacity: 0 }}
-            animate={{ rotate: 0, scale: 1, opacity: 1 }}
-            exit={{ rotate: -45, scale: 0.65, opacity: 0 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="inline-flex items-center justify-center"
-          >
-            <Moon className={resolvedIconClass} />
-          </motion.span>
-        )}
-      </AnimatePresence>
+      <span className="relative w-[18px] h-[18px] inline-flex items-center justify-center">
+        <AnimatePresence initial={false}>
+          {isDark ? (
+            <motion.span
+              key="sun"
+              initial={
+                prefersReducedMotion
+                  ? false
+                  : { rotate: -65, scale: 0.55, opacity: 0 }
+              }
+              animate={{ rotate: 0, scale: 1, opacity: 1 }}
+              exit={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { rotate: 65, scale: 0.55, opacity: 0 }
+              }
+              transition={iconTransition}
+              className="absolute inset-0 inline-flex items-center justify-center"
+            >
+              <Sun className={resolvedIconClass} aria-hidden="true" />
+            </motion.span>
+          ) : (
+            <motion.span
+              key="moon"
+              initial={
+                prefersReducedMotion
+                  ? false
+                  : { rotate: 65, scale: 0.55, opacity: 0 }
+              }
+              animate={{ rotate: 0, scale: 1, opacity: 1 }}
+              exit={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { rotate: -65, scale: 0.55, opacity: 0 }
+              }
+              transition={iconTransition}
+              className="absolute inset-0 inline-flex items-center justify-center"
+            >
+              <Moon className={resolvedIconClass} aria-hidden="true" />
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </span>
     </button>
   );
 }
