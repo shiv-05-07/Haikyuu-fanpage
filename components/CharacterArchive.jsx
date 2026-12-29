@@ -745,6 +745,9 @@ export default function CharacterArchive() {
   const isMovingRef = useRef(false);
   const isGridActiveRef = useRef(isGridActive);
   const prevIsGridActiveRef = useRef(isGridActive);
+  const suppressAutoSettleRef = useRef(false);
+  const gridSwitchBtnRef = useRef(null);
+  const sphereSwitchBtnRef = useRef(null);
   const lastRevealedSessionCharIdRef = useRef(null);
   const settleTimerRef = useRef(null);
   const operationIdRef = useRef(0);
@@ -1314,32 +1317,26 @@ export default function CharacterArchive() {
     };
   }, [clearSettleTimer, stopProgressAnimation]);
 
-  // Sync Sphere orientation when switching back from Grid -> Sphere
+  // Sync Sphere orientation when switching back from Grid -> Sphere without reopening artwork
   useEffect(() => {
     const wasGrid = prevIsGridActiveRef.current;
     prevIsGridActiveRef.current = isGridActive;
 
     if (wasGrid && !isGridActive && !webglUnavailable) {
       clearSettleTimer();
+      suppressAutoSettleRef.current = true;
+      lastRevealedSessionCharIdRef.current = activeCharacterIdRef.current;
       const targetIdx = activeCharacterIndexRef.current;
-      const isExpanded =
-        presentationStateRef.current === ARCHIVE_STATES.ARTWORK_ACTIVE ||
-        presentationStateRef.current === ARCHIVE_STATES.REVEALING_ARTWORK;
-      infiniteMenuRef.current?.navigateToItem?.(
-        targetIdx,
-        null,
-        isExpanded || prefersReducedMotion
-      );
+      infiniteMenuRef.current?.navigateToItem?.(targetIdx, null, true);
       window.requestAnimationFrame(() => {
         updateStageGeometry();
-        applyProgressToDOM(progressRef.current);
+        applyProgressToDOM(0);
       });
     }
   }, [
     applyProgressToDOM,
     clearSettleTimer,
     isGridActive,
-    prefersReducedMotion,
     updateStageGeometry,
     webglUnavailable,
   ]);
@@ -1576,6 +1573,7 @@ export default function CharacterArchive() {
 
         if (
           !isGridActiveRef.current &&
+          !suppressAutoSettleRef.current &&
           !isTouchModeActive() &&
           hasUserInteractedRef.current &&
           !isMovingRef.current &&
@@ -1588,6 +1586,7 @@ export default function CharacterArchive() {
           settleTimerRef.current = window.setTimeout(() => {
             if (
               !isGridActiveRef.current &&
+              !suppressAutoSettleRef.current &&
               !isTouchModeActive() &&
               !isMovingRef.current &&
               !artworkDragRef.current.active &&
@@ -1620,7 +1619,7 @@ export default function CharacterArchive() {
 
   const scheduleCharacterSettle = useCallback(
     (resolvedChar, normIndex) => {
-      if (isGridActiveRef.current) return;
+      if (isGridActiveRef.current || suppressAutoSettleRef.current) return;
       if (!resolvedChar || !hasUserInteractedRef.current) return;
       if (isTouchModeActive()) return;
       if (
@@ -1642,6 +1641,7 @@ export default function CharacterArchive() {
       settleTimerRef.current = window.setTimeout(() => {
         if (
           !isGridActiveRef.current &&
+          !suppressAutoSettleRef.current &&
           !isTouchModeActive() &&
           !isMovingRef.current &&
           !artworkDragRef.current.active &&
@@ -1770,6 +1770,7 @@ export default function CharacterArchive() {
       ) {
         return;
       }
+      suppressAutoSettleRef.current = false;
       hasUserInteractedRef.current = true;
       const normIndex =
         typeof index === 'number' && index >= 0
@@ -1790,6 +1791,7 @@ export default function CharacterArchive() {
           clearSettleTimer();
         }
       }
+      suppressAutoSettleRef.current = false;
       pendingNavCharIdRef.current = null;
       hasUserInteractedRef.current = true;
       lastRevealedSessionCharIdRef.current = null;
@@ -2039,6 +2041,7 @@ export default function CharacterArchive() {
       lastButtonPointerTypeRef.current = null;
 
       syncPointerMode(activatingType);
+      suppressAutoSettleRef.current = false;
       hasUserInteractedRef.current = true;
       lastRevealedSessionCharIdRef.current = null;
       clearSettleTimer();
@@ -2135,6 +2138,7 @@ export default function CharacterArchive() {
 
   const handleInspectActive = useCallback(() => {
     if (!activeCharacter) return;
+    suppressAutoSettleRef.current = false;
     hasUserInteractedRef.current = true;
     clearSettleTimer();
     if (!isGridActiveRef.current && isMovingRef.current) {
@@ -2157,18 +2161,55 @@ export default function CharacterArchive() {
   const handleSwitchViewMode = useCallback(
     (nextMode) => {
       if (webglUnavailable || nextMode === viewMode) return;
+
+      // Invalidate pending async decode / reveal / settle operations
+      operationIdRef.current += 1;
       clearSettleTimer();
-      if (nextMode === 'grid') {
-        isMovingRef.current = false;
-        setIsMoving(false);
+      stopProgressAnimation();
+
+      // Prevent desktop auto-settle from immediately reopening after view switches
+      suppressAutoSettleRef.current = true;
+      lastRevealedSessionCharIdRef.current = activeCharacterIdRef.current;
+      pendingNavCharIdRef.current = null;
+
+      // Cancel any in-flight drag or sphere motion
+      artworkTouchPointersRef.current.clear();
+      artworkDragRef.current.active = false;
+      artworkDragRef.current.routedToSphere = false;
+      artworkDragRef.current.gestureState = GESTURE.IDLE;
+      artworkDragRef.current.pointerId = -1;
+      artworkDragRef.current.captured = false;
+      isMovingRef.current = false;
+      setIsMoving(false);
+
+      // Immediately close expanded artwork and dismiss associated dossier cleanly
+      setMobileDetailsOpen(false);
+      applyProgressToDOM(0);
+      updatePresentationState(ARCHIVE_STATES.EXPLORING);
+
+      // Restore focus safely if active element was inside the closing transition overlay
+      if (
+        typeof document !== 'undefined' &&
+        transitionRootRef.current?.contains(document.activeElement)
+      ) {
+        const targetBtn =
+          nextMode === 'grid'
+            ? gridSwitchBtnRef.current
+            : sphereSwitchBtnRef.current;
+        targetBtn?.focus?.({ preventScroll: true });
       }
-      if (presentationStateRef.current === ARCHIVE_STATES.CHARACTER_SETTLING) {
-        operationIdRef.current += 1;
-        updatePresentationState(ARCHIVE_STATES.EXPLORING);
-      }
+
+      isGridActiveRef.current = nextMode === 'grid';
       setViewMode(nextMode);
     },
-    [clearSettleTimer, updatePresentationState, viewMode, webglUnavailable]
+    [
+      applyProgressToDOM,
+      clearSettleTimer,
+      stopProgressAnimation,
+      updatePresentationState,
+      viewMode,
+      webglUnavailable,
+    ]
   );
 
   const handleTransitionWheel = useCallback(
@@ -2469,6 +2510,7 @@ export default function CharacterArchive() {
                 className="inline-flex items-center p-1 rounded-full bg-[var(--bg-card)] border border-[var(--border-subtle)] shadow-xs"
               >
                 <button
+                  ref={sphereSwitchBtnRef}
                   type="button"
                   onClick={() => handleSwitchViewMode('sphere')}
                   aria-pressed={viewMode === 'sphere'}
@@ -2482,6 +2524,7 @@ export default function CharacterArchive() {
                   <span>Sphere</span>
                 </button>
                 <button
+                  ref={gridSwitchBtnRef}
                   type="button"
                   onClick={() => handleSwitchViewMode('grid')}
                   aria-pressed={viewMode === 'grid'}
@@ -2557,10 +2600,12 @@ export default function CharacterArchive() {
               style={{
                 willChange: 'transform, opacity',
               }}
-              className={`${
+              className={`transition-opacity ${
+                prefersReducedMotion ? 'duration-0' : 'duration-200 ease-out'
+              } ${
                 isGridActive
                   ? 'absolute top-0 inset-x-0 h-[460px] sm:h-[580px] lg:h-[640px] opacity-0 invisible pointer-events-none z-0'
-                  : `absolute inset-0 w-full h-full ${
+                  : `absolute inset-0 w-full h-full opacity-100 visible ${
                       isSphereCapturingInput
                         ? 'pointer-events-auto z-10'
                         : 'pointer-events-none z-0'

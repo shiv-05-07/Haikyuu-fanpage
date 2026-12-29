@@ -533,7 +533,7 @@ export const QUIZ_QUESTIONS = [
     question: 'What special attack do Hinata and Kageyama perform initially with Hinata’s eyes closed?',
     options: ['Thunder Spike', 'Freak Quick', 'Lightning Phantom', 'Rocket Serve'],
     correct: 1,
-    explanation: 'The Freak Quick relies entirely on Kageyama’s pinpoint toss meeting Hinata’s eyes-closed leap.'
+    explanation: 'The original Freak Quick relied on Kageyama’s pinpoint set meeting Hinata’s full-speed jump with his eyes closed.'
   },
   {
     id: 7,
@@ -551,10 +551,10 @@ export const QUIZ_QUESTIONS = [
   },
   {
     id: 9,
-    question: 'Who is the genius setter and captain of Aoba Johsai High?',
+    question: 'Who is the setter and captain of Aoba Johsai High?',
     options: ['Tetsuro Kuroo', 'Kotaro Bokuto', 'Toru Oikawa', 'Wakatoshi Ushijima'],
     correct: 2,
-    explanation: 'Toru Oikawa is the charismatic captain and master setter of Aoba Johsai (Seijoh).'
+    explanation: 'Toru Oikawa is the third-year captain and setter of Aoba Johsai High (Seijoh).'
   },
   {
     id: 10,

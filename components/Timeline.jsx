@@ -18,8 +18,9 @@ import {
   useIsCompactViewport,
 } from './MotionSystem';
 
-function useFocalChapter(targetRef, disabled) {
+function useTimelineChapterState(targetRef, disabled) {
   const [isFocal, setIsFocal] = useState(false);
+  const [isReached, setIsReached] = useState(false);
 
   useEffect(() => {
     const node = targetRef.current;
@@ -28,11 +29,10 @@ function useFocalChapter(targetRef, disabled) {
       return undefined;
     }
 
-    const observer = new IntersectionObserver(
+    const focalObserver = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        if (!entry) return;
-        setIsFocal(entry.isIntersecting);
+        if (entry) setIsFocal(entry.isIntersecting);
       },
       {
         rootMargin: '-28% 0px -28% 0px',
@@ -40,11 +40,31 @@ function useFocalChapter(targetRef, disabled) {
       }
     );
 
-    observer.observe(node);
-    return () => observer.disconnect();
+    // Tall positive top rootMargin tracks every chapter that has reached or passed
+    // the 58% viewport progression line, naturally reversing when scrolling upward.
+    const reachedObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) setIsReached(entry.isIntersecting);
+      },
+      {
+        rootMargin: '20000px 0px -42% 0px',
+        threshold: 0,
+      }
+    );
+
+    focalObserver.observe(node);
+    reachedObserver.observe(node);
+    return () => {
+      focalObserver.disconnect();
+      reachedObserver.disconnect();
+    };
   }, [targetRef, disabled]);
 
-  return disabled ? false : isFocal;
+  if (disabled) {
+    return { isFocal: false, isReached: true };
+  }
+  return { isFocal, isReached };
 }
 
 function TimelineChapter({ item, idx, total, prefersReducedMotion, isCompact }) {
@@ -54,19 +74,26 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion, isCompact }) 
     disabled: prefersReducedMotion,
     once: true,
   });
-  const isFocal = useFocalChapter(chapterRef, prefersReducedMotion);
+  const { isFocal, isReached } = useTimelineChapterState(
+    chapterRef,
+    prefersReducedMotion
+  );
 
   const isImageLeft = idx % 2 === 0;
+  const isShiratorizawa = idx === 5;
+  const isDumpsterBattle = idx === 6;
+  const isMilestone = isShiratorizawa || isDumpsterBattle;
   const chapterNumber = String(idx + 1).padStart(2, '0');
   const totalChapters = String(total).padStart(2, '0');
   const ease = MOTION_TOKENS.ease.editorial;
-  const isNodeHighlighted = prefersReducedMotion || isFocal;
+  const isNodeActive = prefersReducedMotion || isFocal;
+  const isNodePassed = prefersReducedMotion || isReached || isFocal;
 
   return (
     <article
       ref={chapterRef}
       aria-labelledby={`chapter-title-${chapterNumber}`}
-      className="relative pl-8 sm:pl-10 md:pl-0 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_64px_minmax(0,1fr)] md:grid-rows-[minmax(min-content,0.6fr)_minmax(min-content,1.4fr)] gap-y-4 md:gap-y-0"
+      className="relative pl-8 sm:pl-10 md:pl-0 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_64px_minmax(0,1fr)] md:grid-rows-[minmax(min-content,0.6fr)_minmax(min-content,1.4fr)] gap-y-3.5 md:gap-y-0"
     >
       {/* Layer 0 — Faint Oversized Drifting Chapter Numeral */}
       <div
@@ -90,14 +117,14 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion, isCompact }) 
       {/* Mobile Left-Rail Node */}
       <div
         aria-hidden="true"
-        className="md:hidden absolute left-[3px] top-2 z-20 flex items-center justify-center"
+        className="md:hidden absolute left-[2.5px] top-2 z-20 flex items-center justify-center"
       >
         <span
-          className={`block w-3 h-3 rounded-full border-2 transition-[background-color,border-color,transform,box-shadow] duration-250 ${
-            isNodeHighlighted
+          className={`block w-3.5 h-3.5 rounded-full border-2 transition-[background-color,border-color,transform,box-shadow] duration-250 ${
+            isNodeActive
               ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] scale-[1.18] timeline-node-active'
-              : isRevealed
-                ? 'bg-[var(--bg-canvas)] border-[var(--accent-primary)] scale-100'
+              : isNodePassed
+                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] scale-100'
                 : 'bg-[var(--bg-canvas)] border-[var(--border-strong)] scale-95'
           }`}
         />
@@ -112,23 +139,25 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion, isCompact }) 
           className={`absolute top-1/2 -translate-y-[calc(50%+3.5px)] h-px transition-[background-color,opacity] duration-300 ${
             isImageLeft ? 'left-1/2 w-5 lg:w-7' : 'right-1/2 w-5 lg:w-7'
           } ${
-            isNodeHighlighted
-              ? 'bg-[var(--accent-primary)] opacity-85'
-              : 'bg-[var(--border-subtle)] opacity-75'
+            isNodeActive
+              ? 'bg-[var(--accent-primary)] opacity-90'
+              : isNodePassed
+                ? 'bg-[var(--accent-primary)] opacity-55'
+                : 'bg-[var(--border-subtle)] opacity-75'
           }`}
         />
         <span
-          className={`relative block w-3 h-3 rounded-full border-2 transition-[background-color,border-color,transform,box-shadow] duration-250 ${
-            isNodeHighlighted
-              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] scale-[1.22] timeline-node-active'
-              : isRevealed
-                ? 'bg-[var(--bg-canvas)] border-[var(--accent-primary)] scale-100'
+          className={`relative block w-3.5 h-3.5 rounded-full border-2 transition-[background-color,border-color,transform,box-shadow] duration-250 ${
+            isNodeActive
+              ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] scale-[1.2] timeline-node-active'
+              : isNodePassed
+                ? 'bg-[var(--accent-primary)] border-[var(--accent-primary)] scale-100'
                 : 'bg-[var(--bg-canvas)] border-[var(--border-strong)] scale-95'
           }`}
         />
       </div>
 
-      {/* Chapter Number & Date */}
+      {/* Chapter Number, Phase & Era Metadata */}
       <div
         className={`relative z-10 order-1 md:row-start-1 md:self-end ${
           isImageLeft
@@ -142,6 +171,22 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion, isCompact }) 
           }`}
         >
           <div className="pb-3 theme-border-b">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <span
+                className={`font-mono text-[11px] uppercase tracking-[0.08em] transition-colors duration-250 ${
+                  isNodeActive
+                    ? 'text-[var(--accent-primary)] font-semibold'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                {item.phase}
+              </span>
+
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                {item.date}
+              </span>
+            </div>
+
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <motion.div
                 initial={false}
@@ -155,7 +200,7 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion, isCompact }) 
               >
                 <span
                   className={`font-mono text-3xl sm:text-4xl lg:text-[2.6rem] font-semibold leading-none tracking-tight tabular-nums transition-colors duration-250 ${
-                    isNodeHighlighted
+                    isNodeActive || isNodePassed
                       ? 'text-[var(--accent-primary)]'
                       : 'text-[var(--text-primary)]'
                   }`}
@@ -167,28 +212,23 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion, isCompact }) 
                 </span>
               </motion.div>
 
-              <motion.span
-                initial={false}
-                animate={
-                  prefersReducedMotion || isRevealed
-                    ? { opacity: 1, y: 0 }
-                    : { opacity: 0, y: 8 }
-                }
-                transition={{
-                  duration: 0.44,
-                  delay: !prefersReducedMotion && isRevealed ? 0.05 : 0,
-                  ease,
-                }}
-                className="text-xs font-medium text-[var(--text-muted)]"
-              >
-                {item.date}
-              </motion.span>
+              {isShiratorizawa && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-primary)]/30 font-mono text-[10px] font-medium text-[var(--accent-primary)]">
+                  Turning Point
+                </span>
+              )}
+              {isDumpsterBattle && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-primary)]/40 font-mono text-[10px] font-semibold text-[var(--accent-primary)]">
+                  <Feather className="w-3 h-3" aria-hidden="true" />
+                  <span>Nationals Climax</span>
+                </span>
+              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Landscape Chapter Artwork (Directional MaskReveal + Inner Scale Settle) */}
+      {/* Landscape Chapter Artwork (Matted Storyboard Plate + Directional MaskReveal) */}
       <div
         className={`relative z-10 order-2 md:row-start-1 md:row-span-2 md:self-center ${
           isImageLeft
@@ -196,33 +236,47 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion, isCompact }) 
             : 'md:col-start-3 md:pl-4 lg:pl-8'
         }`}
       >
-        <figure className="group relative">
-          <div className="relative w-full aspect-[1672/941] rounded-xl overflow-hidden theme-border group-hover:border-[var(--accent-primary)] bg-[var(--bg-media)] shadow-[var(--shadow-card)] transition-colors duration-200">
-            <MaskReveal
-              direction={isCompact ? 'up' : isImageLeft ? 'right' : 'left'}
-              delay={0.04}
-              duration={0.64}
-              settleScale={[1.04, 1]}
-              once
-              className="absolute inset-0 w-full h-full overflow-hidden"
-            >
-              {!imgError ? (
-                <DecodedImage
-                  src={item.image}
-                  alt={`${item.phase}: ${item.title} — ${item.date}`}
-                  onError={() => setImgError(true)}
-                  className="w-full h-full object-contain object-center block transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.02]"
-                />
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-[var(--bg-card)] text-[var(--text-primary)]">
-                  <Feather
-                    className="w-6 h-6 text-[var(--accent-primary)] mb-2"
-                    aria-hidden="true"
+        <figure className="group relative m-0">
+          <div
+            className={`relative p-1.5 sm:p-2 rounded-2xl bg-[var(--bg-card)] theme-border shadow-[var(--shadow-card)] transition-colors duration-250 ${
+              isMilestone && isNodeActive
+                ? 'border-[var(--accent-primary)]/60'
+                : 'group-hover:border-[var(--accent-primary)]/65'
+            }`}
+          >
+            {isMilestone && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-6 right-6 h-[2px] bg-gradient-to-r from-[var(--accent-primary)] via-[var(--accent-primary)]/50 to-transparent z-20"
+              />
+            )}
+            <div className="relative w-full aspect-[1672/941] rounded-xl overflow-hidden bg-[var(--bg-media)]">
+              <MaskReveal
+                direction={isCompact ? 'up' : isImageLeft ? 'right' : 'left'}
+                delay={0.04}
+                duration={0.64}
+                settleScale={[1.04, 1]}
+                once
+                className="absolute inset-0 w-full h-full overflow-hidden"
+              >
+                {!imgError ? (
+                  <DecodedImage
+                    src={item.image}
+                    alt={`${item.phase}: ${item.title} — ${item.date}`}
+                    onError={() => setImgError(true)}
+                    className="w-full h-full object-contain object-center block transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.02]"
                   />
-                  <span className="font-display text-2xl">{item.title}</span>
-                </div>
-              )}
-            </MaskReveal>
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-[var(--bg-card)] text-[var(--text-primary)]">
+                    <Feather
+                      className="w-6 h-6 text-[var(--accent-primary)] mb-2"
+                      aria-hidden="true"
+                    />
+                    <span className="font-display text-2xl">{item.title}</span>
+                  </div>
+                )}
+              </MaskReveal>
+            </div>
           </div>
         </figure>
       </div>
@@ -238,6 +292,10 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion, isCompact }) 
         <div
           className={`w-full max-w-[520px] ${
             !isImageLeft ? 'md:ml-auto' : ''
+          } ${
+            isMilestone
+              ? 'pl-3.5 border-l-2 border-[var(--accent-primary)]/70'
+              : ''
           }`}
         >
           <motion.h3
@@ -275,8 +333,8 @@ function TimelineChapter({ item, idx, total, prefersReducedMotion, isCompact }) 
             {item.description}
           </motion.p>
 
-          {idx === total - 1 && (
-            <div className="mt-4 inline-flex items-center gap-2 text-xs font-mono text-[var(--accent-primary)]">
+          {isDumpsterBattle && (
+            <div className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-primary)]/25 text-xs font-mono text-[var(--accent-primary)]">
               <Feather className="w-3.5 h-3.5" aria-hidden="true" />
               <span>National Stage Reached</span>
             </div>
@@ -295,11 +353,23 @@ export default function Timeline() {
   return (
     <section
       id="timeline"
-      className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 paper-canvas relative theme-border-b overflow-x-clip"
+      className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 paper-canvas relative theme-border-b overflow-x-clip"
     >
       <div className="max-w-[1320px] mx-auto relative z-10">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-14 sm:mb-20 px-2">
+        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 px-2">
+          <div
+            aria-hidden="true"
+            className="flex items-center justify-center gap-3 mb-4"
+          >
+            <span className="w-8 h-px bg-[var(--border-strong)]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />
+            <span className="font-jp text-[11px] text-[var(--text-muted)] tracking-[0.12em]">
+              軌跡
+            </span>
+            <span className="w-8 h-px bg-[var(--border-strong)]" />
+          </div>
+
           <ScrollReveal
             variant="eyebrow"
             className="flex items-center justify-center gap-2 text-xs font-medium text-[var(--text-muted)] mb-4"
@@ -329,7 +399,7 @@ export default function Timeline() {
           {/* Mobile Left-Rail Progress Spine */}
           <ScrollProgressSpine
             targetRef={timelineRef}
-            className="md:hidden absolute left-[8.5px] top-2 bottom-2 w-px"
+            className="md:hidden absolute left-[9px] top-2 bottom-2 w-px"
           />
 
           {/* Desktop Centered Progress Spine */}
@@ -339,7 +409,7 @@ export default function Timeline() {
             className="hidden md:block absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-px"
           />
 
-          <div className="space-y-14 sm:space-y-20 lg:space-y-28 py-2 md:py-6">
+          <div className="space-y-12 sm:space-y-18 lg:space-y-24 py-2 md:py-5">
             {TIMELINE.map((item, idx) => (
               <TimelineChapter
                 key={item.phase}

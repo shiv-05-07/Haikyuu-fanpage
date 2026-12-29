@@ -95,6 +95,71 @@ function getRivalTheme(id) {
   return RIVAL_THEME_MAP[id] || FALLBACK_THEME;
 }
 
+const RIVAL_PROFILE_MAP = {
+  nekoma: {
+    descriptor: 'Adaptability and relentless defence',
+    jpMotif: '繋げ',
+    motifStyle: 'connect',
+  },
+  aobajohsai: {
+    descriptor: 'Setter intelligence and teamwork',
+    jpMotif: 'コートを制す',
+    motifStyle: 'precision',
+  },
+  shiratorizawa: {
+    descriptor: 'Individual power and collective defence',
+    jpMotif: '強者であれ',
+    motifStyle: 'wall',
+  },
+  inarizaki: {
+    descriptor: 'Rhythm, pressure and the mirrored quick',
+    jpMotif: '思い出なんかいらん',
+    motifStyle: 'mirror',
+  },
+};
+
+function RivalMotifGeometry({ motifStyle }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 800 420"
+      preserveAspectRatio="xMidYMid slice"
+      className="w-full h-full opacity-[0.065] dark:opacity-[0.085]"
+      style={{ color: 'var(--stage-accent)' }}
+    >
+      {motifStyle === 'connect' && (
+        <g fill="none" stroke="currentColor" strokeWidth="1.2">
+          <circle cx="400" cy="210" r="145" />
+          <circle cx="400" cy="210" r="230" strokeDasharray="6 6" />
+          <circle cx="400" cy="210" r="320" />
+        </g>
+      )}
+      {motifStyle === 'precision' && (
+        <g fill="none" stroke="currentColor" strokeWidth="1.2">
+          <line x1="120" y1="60" x2="680" y2="360" />
+          <line x1="120" y1="360" x2="680" y2="60" strokeDasharray="6 6" />
+          <rect x="210" y="80" width="380" height="260" rx="4" />
+        </g>
+      )}
+      {motifStyle === 'wall' && (
+        <g fill="none" stroke="currentColor" strokeWidth="1.3">
+          <line x1="250" y1="30" x2="250" y2="390" />
+          <line x1="400" y1="30" x2="400" y2="390" strokeDasharray="8 6" />
+          <line x1="550" y1="30" x2="550" y2="390" />
+          <line x1="140" y1="140" x2="660" y2="140" />
+        </g>
+      )}
+      {motifStyle === 'mirror' && (
+        <g fill="none" stroke="currentColor" strokeWidth="1.3">
+          <line x1="90" y1="390" x2="440" y2="30" />
+          <line x1="360" y1="390" x2="710" y2="30" strokeDasharray="6 6" />
+          <line x1="220" y1="390" x2="570" y2="30" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 /**
  * Derive concise rival school name strictly from existing `data/haikyuuData.js` titles.
  * e.g. "Karasuno vs Nekoma High" -> "Nekoma"
@@ -150,6 +215,11 @@ export default function Rivalries() {
   const selectedRivalry = RIVALRIES[selectedIndex] || RIVALRIES[0];
   const activeTheme = getRivalTheme(displayRivalry?.id);
   const incomingTheme = getRivalTheme(incomingId || selectedRivalry?.id);
+  const activeProfile = RIVAL_PROFILE_MAP[displayRivalry?.id] || {
+    descriptor: 'Defining national-stage clash',
+    jpMotif: '飛べ',
+    motifStyle: 'connect',
+  };
 
   const schoolLabels = useMemo(
     () => RIVALRIES.map((item) => deriveSchoolLabel(item)),
@@ -294,11 +364,23 @@ export default function Rivalries() {
   return (
     <section
       id="rivalries"
-      className="py-20 sm:py-28 px-4 sm:px-6 lg:px-8 paper-canvas-alt relative theme-border-b overflow-x-clip"
+      className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 paper-canvas-alt relative theme-border-b overflow-x-clip"
     >
       <div className="max-w-7xl mx-auto relative z-10">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 px-2">
+        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14 px-2">
+          <div
+            aria-hidden="true"
+            className="flex items-center justify-center gap-3 mb-4"
+          >
+            <span className="w-8 h-px bg-[var(--border-strong)]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />
+            <span className="font-jp text-[11px] text-[var(--text-muted)] tracking-[0.12em]">
+              好敵手
+            </span>
+            <span className="w-8 h-px bg-[var(--border-strong)]" />
+          </div>
+
           <ScrollReveal
             variant="eyebrow"
             className="flex items-center justify-center gap-2 text-xs font-medium text-[var(--text-muted)] mb-4"
@@ -403,6 +485,10 @@ export default function Rivalries() {
                   <span className="rivalry-orb rivalry-orb-tertiary" />
                 </div>
 
+                <div className="absolute inset-0">
+                  <RivalMotifGeometry motifStyle={activeProfile.motifStyle} />
+                </div>
+
                 <div className="absolute inset-0 flex items-center justify-center">
                   <DepthLayer offset={38} axis="x">
                     <span className="rivalry-watermark font-display uppercase whitespace-nowrap text-[clamp(4.25rem,17vw,14rem)] leading-none tracking-[-0.05em]">
@@ -452,6 +538,11 @@ export default function Rivalries() {
                       }
                       className="relative w-full aspect-[1662/930] rounded-xl overflow-hidden bg-[var(--bg-media)] shadow-[var(--shadow-card)] border border-[var(--border-subtle)]"
                     >
+                      <span
+                        aria-hidden="true"
+                        style={{ backgroundColor: 'var(--stage-accent)' }}
+                        className="pointer-events-none absolute top-0 left-0 w-24 h-[2px] z-20 opacity-85"
+                      />
                       {!hasImgError ? (
                         <DecodedImage
                           src={displayRivalry.image}
@@ -489,6 +580,12 @@ export default function Rivalries() {
                       <span className="text-[var(--text-muted)]">
                         {schoolLabels[displayIndex]}
                       </span>
+                      <span aria-hidden="true" className="text-[var(--text-muted)]">
+                        ·
+                      </span>
+                      <span className="font-jp text-[var(--text-muted)]">
+                        {activeProfile.jpMotif}
+                      </span>
                     </div>
 
                     <h3 className="font-display text-[clamp(1.75rem,3.1vw,2.65rem)] leading-[1.03] text-[var(--text-primary)] mb-2 text-balance">
@@ -496,24 +593,46 @@ export default function Rivalries() {
                     </h3>
 
                     <p
-                      className="font-serif-accent text-base sm:text-lg leading-snug mb-4 transition-colors duration-300"
+                      className="font-serif-accent text-base sm:text-lg leading-snug mb-3.5 transition-colors duration-300"
                       style={{ color: 'var(--stage-text)' }}
                     >
                       {displayRivalry.subtitle}
                     </p>
 
-                    <p className="text-[var(--text-secondary)] text-[14px] sm:text-[15px] leading-[1.68] max-w-[46ch] mb-6">
+                    <div
+                      style={{
+                        backgroundColor: 'var(--stage-soft)',
+                        borderColor: 'var(--stage-rim)',
+                        color: 'var(--stage-text)',
+                      }}
+                      className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full border text-[11px] sm:text-xs font-mono font-medium mb-4"
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{ backgroundColor: 'var(--stage-accent)' }}
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                      />
+                      <span>{activeProfile.descriptor}</span>
+                    </div>
+
+                    <p className="text-[var(--text-secondary)] text-[14px] sm:text-[15px] leading-[1.68] max-w-[46ch] mb-5">
                       {displayRivalry.description}
                     </p>
 
-                    <div className="pt-4 border-t border-[var(--border-subtle)]">
+                    <div
+                      style={{
+                        borderColor: 'var(--stage-accent)',
+                        backgroundColor: 'var(--stage-soft)',
+                      }}
+                      className="pl-3.5 pr-3.5 py-3 rounded-r-xl border-l-2"
+                    >
                       <div
-                        className="text-xs font-semibold tracking-wide mb-1.5"
+                        className="font-mono text-[10px] uppercase tracking-[0.09em] font-semibold mb-1"
                         style={{ color: 'var(--stage-text)' }}
                       >
                         Key Match Moment
                       </div>
-                      <p className="text-[13px] sm:text-sm text-[var(--text-primary)] leading-[1.62] max-w-[46ch]">
+                      <p className="text-[13px] sm:text-sm text-[var(--text-primary)] leading-[1.6] max-w-[46ch]">
                         {displayRivalry.keyMoment}
                       </p>
                     </div>

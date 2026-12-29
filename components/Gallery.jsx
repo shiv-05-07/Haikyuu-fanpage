@@ -33,8 +33,6 @@ import {
 
 const PRINT_EASE = MOTION_TOKENS.ease.editorial;
 
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-
 const subscribeNoop = () => () => {};
 const getClientTrue = () => true;
 const getServerFalse = () => false;
@@ -152,8 +150,17 @@ const PrintedArtworkFrame = memo(function PrintedArtworkFrame({
         type="button"
         onClick={(e) => onInspect(item, e.currentTarget)}
         aria-label={`Inspect ${item.title} (${item.refNumber}) in full screen`}
-        className="group relative gallery-plate-media w-full flex items-center justify-center bg-[var(--bg-canvas-alt)] rounded-xl theme-border p-2 sm:p-3 overflow-hidden cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]"
+        className="group relative gallery-plate-media w-full flex items-center justify-center bg-[var(--bg-canvas-alt)] rounded-xl theme-border p-2.5 sm:p-4 overflow-hidden cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-card)]"
       >
+        {/* Restrained corner registration ticks framing the print mat without obscuring artwork */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none hidden sm:block absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-[var(--border-strong)] opacity-60 z-10"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none hidden sm:block absolute bottom-2 right-2 w-2.5 h-2.5 border-b border-r border-[var(--border-strong)] opacity-60 z-10"
+        />
         <motion.div
           initial={false}
           animate={show ? { y: 0, opacity: 1 } : { y: 8, opacity: 0.4 }}
@@ -195,12 +202,18 @@ const PrintedArtworkFrame = memo(function PrintedArtworkFrame({
   );
 });
 
-function SheetMetadataStrip({ item, className = '' }) {
+function SheetMetadataStrip({ item, isActive = false, className = '' }) {
   return (
     <div
       className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-2.5 theme-border-b ${className}`}
     >
       <div className="flex items-center gap-2 text-xs font-medium">
+        <span
+          aria-hidden="true"
+          className={`w-1.5 h-1.5 rounded-full transition-colors duration-200 ${
+            isActive ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-strong)]'
+          }`}
+        />
         <span className="font-mono text-[var(--accent-primary)] tabular-nums">
           {item.refNumber}
         </span>
@@ -215,7 +228,7 @@ function SheetMetadataStrip({ item, className = '' }) {
         <span aria-hidden="true" className="hidden sm:inline">
           ·
         </span>
-        <span className="hidden sm:inline">Karasuno Archive</span>
+        <span className="hidden sm:inline">Archival Print</span>
       </div>
     </div>
   );
@@ -223,6 +236,7 @@ function SheetMetadataStrip({ item, className = '' }) {
 
 function SheetEditorialBlock({
   item,
+  isActive = false,
   show,
   prefersReducedMotion,
   onInspect,
@@ -232,7 +246,7 @@ function SheetEditorialBlock({
   return (
     <div className={`flex flex-col ${className}`}>
       <div className="hidden lg:block">
-        <SheetMetadataStrip item={item} />
+        <SheetMetadataStrip item={item} isActive={isActive} />
       </div>
 
       <div className="flex flex-col justify-center">
@@ -296,11 +310,11 @@ function SheetEditorialBlock({
 function MemorySheet({
   item,
   index,
+  isLast,
   isActive,
   prefersReducedMotion,
   registerSlotNode,
   registerCardNode,
-  registerScrimNode,
   onInspect,
 }) {
   const { ref: inViewRef, isVisible } = useRepeatableInView({
@@ -331,13 +345,10 @@ function MemorySheet({
         className="h-0 w-full pointer-events-none"
       />
 
-      {/* Untransformed sticky wrapper (direct child of stack container) — avoids Safari sticky+transform bugs. */}
+      {/* Untransformed sticky wrapper sharing the exact same sticky box height & offset across all six plates */}
       <div
-        style={{
-          zIndex: 10 + index,
-          '--plate-index': index,
-        }}
-        className="gallery-plate-sticky w-full mb-12 sm:mb-14 md:mb-16 lg:mb-24 last:mb-0"
+        style={{ zIndex: 10 + index }}
+        className="gallery-plate-sticky w-full"
       >
         <article
           ref={setCardRef}
@@ -346,19 +357,12 @@ function MemorySheet({
           aria-labelledby={`memory-title-${item.id}`}
           className="gallery-plate-card gallery-plate-height relative w-full surface-card bg-[var(--bg-card)] rounded-2xl overflow-hidden flex flex-col"
         >
-          {/* Theme-aware GPU recession scrim (desktop depth stack only; stays 0 on mobile) */}
-          <div
-            ref={(node) => registerScrimNode(index, node)}
-            aria-hidden="true"
-            className="gallery-plate-scrim absolute inset-0 z-30 rounded-2xl"
-          />
-
-          {/* Crisp Top Hairline Accent (visible on peeking stacked headers) */}
+          {/* Crisp Top Hairline Accent */}
           <motion.div
             aria-hidden="true"
             initial={false}
             animate={
-              show ? { scaleX: 1, opacity: 1 } : { scaleX: 0, opacity: 0 }
+              show ? { scaleX: 1, opacity: isActive ? 1 : 0.65 } : { scaleX: 0, opacity: 0 }
             }
             transition={{
               duration: prefersReducedMotion ? 0 : 0.48,
@@ -370,7 +374,7 @@ function MemorySheet({
 
           <div className="relative z-10 flex-1 min-h-0 p-3.5 sm:p-6 lg:p-8 xl:p-10 flex flex-col">
             <div className="lg:hidden shrink-0 mb-2 sm:mb-3">
-              <SheetMetadataStrip item={item} />
+              <SheetMetadataStrip item={item} isActive={isActive} />
             </div>
 
             {(layoutMode === 0 || layoutMode === 3) && (
@@ -387,6 +391,7 @@ function MemorySheet({
                 <div className="shrink-0 lg:shrink lg:h-full lg:col-span-5 flex flex-col lg:justify-between">
                   <SheetEditorialBlock
                     item={item}
+                    isActive={isActive}
                     show={show}
                     prefersReducedMotion={prefersReducedMotion}
                     onInspect={onInspect}
@@ -401,6 +406,7 @@ function MemorySheet({
                 <div className="order-2 lg:order-1 shrink-0 lg:shrink lg:h-full lg:col-span-5 flex flex-col lg:justify-between">
                   <SheetEditorialBlock
                     item={item}
+                    isActive={isActive}
                     show={show}
                     prefersReducedMotion={prefersReducedMotion}
                     onInspect={onInspect}
@@ -424,7 +430,7 @@ function MemorySheet({
               <div className="flex-1 min-h-0 flex flex-col gap-2.5 sm:gap-4 lg:gap-5">
                 {layoutMode === 4 && (
                   <div className="hidden lg:block shrink-0">
-                    <SheetMetadataStrip item={item} />
+                    <SheetMetadataStrip item={item} isActive={isActive} />
                   </div>
                 )}
 
@@ -496,6 +502,14 @@ function MemorySheet({
           </div>
         </article>
       </div>
+
+      {/* Normal-flow inter-plate spacing outside the sticky wrapper so Plate 05 keeps zero extra bottom margin */}
+      {!isLast && (
+        <div
+          aria-hidden="true"
+          className="h-14 sm:h-16 md:h-20 lg:h-24 w-full pointer-events-none shrink-0"
+        />
+      )}
     </Fragment>
   );
 }
@@ -709,10 +723,15 @@ function LightboxStage({
               </span>
             </div>
 
-            <div className="mt-4 pt-3 theme-border-t flex items-center gap-2 text-[11px] font-mono text-[var(--text-muted)]">
-              <span>{item.archiveCode}</span>
-              <span aria-hidden="true">·</span>
-              <span>Karasuno Archive</span>
+            <div className="mt-4 pt-3 theme-border-t flex items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-muted)]">
+              <div className="flex items-center gap-2">
+                <span>{item.archiveCode}</span>
+                <span aria-hidden="true">·</span>
+                <span>Karasuno Archive</span>
+              </div>
+              <span className="hidden sm:inline text-[10px]">
+                ← / → · Esc
+              </span>
             </div>
           </div>
 
@@ -765,7 +784,6 @@ export default function Gallery() {
   const stackRef = useRef(null);
   const slotNodesRef = useRef([]);
   const cardNodesRef = useRef([]);
-  const scrimNodesRef = useRef([]);
   const closeButtonRef = useRef(null);
   const lastTriggerRef = useRef(null);
   const stackConfigRef = useRef(null);
@@ -780,17 +798,13 @@ export default function Gallery() {
     cardNodesRef.current[idx] = node;
   }, []);
 
-  const registerScrimNode = useCallback((idx, node) => {
-    scrimNodesRef.current[idx] = node;
-  }, []);
-
   const readStackConfig = useCallback(() => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const isDesktop = vw >= 1024;
-    const isDepthStackMode = vw >= 768 && vh > 700;
+    const isTabletOrDesktopSticky = vw >= 768 && vh > 700;
     const isMobileStickyMode = vw < 768 && vh > 520;
-    const isAnyStickyMode = isDepthStackMode || isMobileStickyMode;
+    const isAnyStickyMode = isTabletOrDesktopSticky || isMobileStickyMode;
 
     const rootStyles = getComputedStyle(document.documentElement);
     const navHeight =
@@ -803,16 +817,12 @@ export default function Gallery() {
       : isMobileStickyMode
       ? navHeight + 46
       : navHeight + mobileBarHeight + 12;
-    const step = isDepthStackMode ? (isDesktop ? 14 : 8) : 0;
 
     return {
       isDesktop,
-      isDepthStackMode,
-      isMobileStickyMode,
       isAnyStickyMode,
       navHeight,
       baseStackTop,
-      step,
     };
   }, []);
 
@@ -823,95 +833,34 @@ export default function Gallery() {
   }, [readStackConfig]);
 
   // Single rAF-throttled scroll & resize coordinator:
-  // 1. Caches stable layout config (nav height, breakpoints, sticky offsets) and refreshes on
-  //    resize, orientationchange, visualViewport resize, stack resize, and root style mutations.
-  // 2. Syncs active index (01–06) from non-sticky flow anchors.
-  // 3. Drives GPU-composited scale/translate/scrim recession on covered plates only.
+  // Syncs active index (01–06) from non-sticky flow anchors at the shared full-cover sticky position.
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     let rafId = null;
     refreshStackConfig();
 
-    const resetRecession = () => {
-      for (let i = 0; i < totalItems; i += 1) {
-        const card = cardNodesRef.current[i];
-        const scrim = scrimNodesRef.current[i];
-        if (card) card.style.transform = '';
-        if (scrim) scrim.style.opacity = '0';
-      }
-    };
-
     const updateStack = () => {
-      const { isDepthStackMode, isAnyStickyMode, baseStackTop, step } =
+      const { isAnyStickyMode, baseStackTop } =
         stackConfigRef.current || refreshStackConfig();
       const slots = slotNodesRef.current;
 
-      // Determine active plate from non-sticky flow anchors
+      // Advance active index only once an incoming plate covers most of the shared sticky frame
       let nextActive = 0;
       for (let i = 0; i < totalItems; i += 1) {
         const slot = slots[i];
+        const card = cardNodesRef.current[i];
         if (!slot) continue;
         const rect = slot.getBoundingClientRect();
-        const pinTop = isDepthStackMode ? baseStackTop + i * step : baseStackTop;
+        const cardH = card?.offsetHeight || 520;
+        const coverSwitchOffset = Math.min(64, Math.round(cardH * 0.12));
         const threshold = isAnyStickyMode
-          ? pinTop + 140
+          ? baseStackTop + coverSwitchOffset
           : window.innerHeight * 0.42;
         if (rect.top <= threshold) {
           nextActive = i;
         }
       }
       setActiveIndex((prev) => (prev !== nextActive ? nextActive : prev));
-
-      // Mobile full-cover sticky stack & reduced motion stay at strict scale(1) with zero scrim
-      if (!isDepthStackMode || prefersReducedMotion) {
-        resetRecession();
-        return;
-      }
-
-      // Compute continuous scroll-linked cover progress for each plate
-      const coverProgress = new Array(totalItems).fill(0);
-      for (let i = 0; i < totalItems - 1; i += 1) {
-        const nextSlot = slots[i + 1];
-        const card = cardNodesRef.current[i];
-        if (!nextSlot || !card) continue;
-
-        const cardH = card.offsetHeight || 520;
-        const nextPinTop = baseStackTop + (i + 1) * step;
-        const nextRectTop = nextSlot.getBoundingClientRect().top;
-
-        // 0 when plate i+1 enters bottom edge of plate i; 1 when plate i+1 pins at its staggered top
-        coverProgress[i] = clamp01((nextPinTop + cardH - nextRectTop) / Math.max(1, cardH));
-      }
-
-      for (let i = 0; i < totalItems; i += 1) {
-        const card = cardNodesRef.current[i];
-        const scrim = scrimNodesRef.current[i];
-        if (!card) continue;
-
-        // Final plate (06) always rests at full scale: 1 with zero dimming
-        if (i === totalItems - 1) {
-          card.style.transform = 'translate3d(0, 0px, 0) scale(1)';
-          if (scrim) scrim.style.opacity = '0';
-          continue;
-        }
-
-        const directCover = coverProgress[i];
-        // Gently add subtle stack depth for cards buried under multiple later prints (stays within ~0.93–0.95)
-        let buriedSum = 0;
-        for (let j = i + 1; j < totalItems - 1; j += 1) {
-          buriedSum += coverProgress[j];
-        }
-        const extraDepth = Math.min(buriedSum, 3) * 0.008;
-
-        const scale = 1 - directCover * 0.046 - extraDepth;
-        const shiftY = -(directCover * 8 + Math.min(buriedSum, 3) * 1.4);
-
-        card.style.transform = `translate3d(0, ${shiftY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
-        if (scrim) {
-          const scrimAlpha = Math.min(1, directCover * 0.92 + Math.min(buriedSum, 2) * 0.04);
-          scrim.style.opacity = scrimAlpha.toFixed(3);
-        }
-      }
     };
 
     const scheduleUpdate = () => {
@@ -959,9 +908,8 @@ export default function Gallery() {
       vv?.removeEventListener('resize', handleLayoutChange);
       if (ro) ro.disconnect();
       if (mo) mo.disconnect();
-      resetRecession();
     };
-  }, [prefersReducedMotion, refreshStackConfig, totalItems]);
+  }, [refreshStackConfig, totalItems]);
 
   // Always scroll to the non-sticky flow anchor — never to a position: sticky card
   const scrollToMemory = useCallback(
@@ -969,12 +917,9 @@ export default function Gallery() {
       const slot = slotNodesRef.current[idx];
       if (!slot) return;
 
-      const { isDepthStackMode, baseStackTop, step } = readStackConfig();
-      const targetPinTop = isDepthStackMode
-        ? baseStackTop + idx * step
-        : baseStackTop;
+      const { baseStackTop } = readStackConfig();
       const slotTopInDoc = slot.getBoundingClientRect().top + window.scrollY;
-      const targetScrollY = Math.max(0, slotTopInDoc - targetPinTop);
+      const targetScrollY = Math.max(0, slotTopInDoc - baseStackTop);
 
       window.scrollTo({
         top: targetScrollY,
@@ -1107,11 +1052,23 @@ export default function Gallery() {
     <section
       ref={sectionRef}
       id="gallery"
-      className="[--gallery-mobile-stack-top:calc(var(--nav-height,60px)+46px)] [--gallery-stack-top:calc(var(--nav-height,64px)+52px)] [--gallery-stack-step:8px] lg:[--gallery-stack-top:calc(var(--nav-height,68px)+20px)] lg:[--gallery-stack-step:14px] pt-20 sm:pt-28 pb-16 sm:pb-24 px-4 sm:px-6 lg:px-8 paper-canvas-alt relative theme-border-b overflow-x-clip"
+      className="[--gallery-mobile-stack-top:calc(var(--nav-height,60px)+46px)] [--gallery-stack-top:calc(var(--nav-height,64px)+52px)] lg:[--gallery-stack-top:calc(var(--nav-height,68px)+20px)] pt-16 sm:pt-24 pb-12 sm:pb-16 px-4 sm:px-6 lg:px-8 paper-canvas-alt relative theme-border-b overflow-x-clip"
     >
       <div className="max-w-7xl mx-auto relative z-10">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-16 px-2">
+        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14 px-2">
+          <div
+            aria-hidden="true"
+            className="flex items-center justify-center gap-3 mb-4"
+          >
+            <span className="w-8 h-px bg-[var(--border-strong)]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />
+            <span className="font-jp text-[11px] text-[var(--text-muted)] tracking-[0.12em]">
+              記憶
+            </span>
+            <span className="w-8 h-px bg-[var(--border-strong)]" />
+          </div>
+
           <ScrollReveal
             variant="eyebrow"
             className="flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-[var(--text-muted)] mb-4"
@@ -1247,32 +1204,62 @@ export default function Gallery() {
               </ol>
             </div>
 
-            <div className="mt-7 pt-4 theme-border-t font-mono text-xs tabular-nums text-[var(--text-muted)]">
-              <span className="text-[var(--accent-primary)] font-semibold">
-                {String(activeIndex + 1).padStart(2, '0')}
-              </span>{' '}
-              / {String(totalItems).padStart(2, '0')} Plates
+            <div className="mt-7 pt-4 theme-border-t flex items-center justify-between gap-2">
+              <div className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                <span className="text-[var(--accent-primary)] font-semibold">
+                  {String(activeIndex + 1).padStart(2, '0')}
+                </span>{' '}
+                / {String(totalItems).padStart(2, '0')}
+                <span className="sr-only"> Plates</span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => scrollToMemory(Math.max(0, activeIndex - 1))}
+                  disabled={activeIndex === 0}
+                  aria-label="Previous plate"
+                  className="w-10 h-10 rounded-full theme-control inline-flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                >
+                  <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    scrollToMemory(Math.min(totalItems - 1, activeIndex + 1))
+                  }
+                  disabled={activeIndex === totalItems - 1}
+                  aria-label="Next plate"
+                  className="w-10 h-10 rounded-full theme-control inline-flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                >
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </aside>
 
-          {/* Sticky Depth-Stacking Print Deck (no flex gap so h-0 anchors stay aligned to plate tops) */}
+          {/* Sticky Full-Cover Print Deck (in-flow trailing spacer inside content box provides Card 06 sticky settle runway) */}
           <div
             ref={stackRef}
-            className="relative flex-1 w-full min-w-0 flex flex-col pb-12 sm:pb-16 lg:pb-24"
+            className="relative flex-1 w-full min-w-0 flex flex-col"
           >
             {GALLERY_ITEMS.map((item, idx) => (
               <MemorySheet
                 key={item.id}
                 item={item}
                 index={idx}
+                isLast={idx === totalItems - 1}
                 isActive={idx === activeIndex}
                 prefersReducedMotion={prefersReducedMotion}
                 registerSlotNode={registerSlotNode}
                 registerCardNode={registerCardNode}
-                registerScrimNode={registerScrimNode}
                 onInspect={openViewer}
               />
             ))}
+            <div
+              aria-hidden="true"
+              className="gallery-tail-spacer w-full pointer-events-none shrink-0"
+            />
           </div>
         </div>
       </div>

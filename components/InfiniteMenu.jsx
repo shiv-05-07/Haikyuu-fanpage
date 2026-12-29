@@ -263,7 +263,12 @@ const InfiniteMenu = forwardRef(({
     const canvas = canvasRef.current;
     let gl = null;
     try {
-      gl = canvas?.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true });
+      gl = canvas?.getContext('webgl2', {
+        alpha: true,
+        premultipliedAlpha: true,
+        antialias: true,
+        preserveDrawingBuffer: true,
+      });
     } catch {
       gl = null;
     }

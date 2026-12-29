@@ -1,7 +1,6 @@
 'use client';
 
 export const PRIORITY_ASSETS: readonly string[] = [
-  '/assets/aistudio/hinataspike.webp',
   '/assets/aistudio/little_giant.webp',
   '/assets/aistudio/the_partnership.webp',
   '/assets/aistudio/team.webp',
